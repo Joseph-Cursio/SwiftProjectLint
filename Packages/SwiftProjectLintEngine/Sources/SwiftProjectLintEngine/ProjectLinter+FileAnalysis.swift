@@ -60,7 +60,7 @@ extension ProjectLinter {
         let data = handle.readData(ofLength: 1_024)
         guard let header = String(bytes: data, encoding: .utf8) else { return false }
         let firstLines = header
-            .components(separatedBy: .newlines)
+            .sourceLines
             .prefix(5)
             .joined(separator: "\n")
             .lowercased()

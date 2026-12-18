@@ -237,7 +237,7 @@ class PerformanceVisitor: BasePatternVisitor {
     /// exceeds 50 lines. Helpers this large should be extracted into child views.
     private func checkHelperSize(node: Syntax, name: String) {
         let helperText = node.description
-        let lineCount = helperText.components(separatedBy: .newlines).count
+        let lineCount = helperText.sourceLines.count
         if lineCount > 50 {
             addIssue(
                 severity: .warning,

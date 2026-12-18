@@ -25,7 +25,7 @@ public enum InlineSuppressionFilter {
         let directives = InlineSuppressionParser.parse(fileContent: fileContent)
         guard !directives.isEmpty else { return issues }
 
-        let lines = fileContent.components(separatedBy: "\n")
+        let lines = fileContent.sourceLines.map(String.init)
         let ranges = buildSuppressedRanges(from: directives, lines: lines)
 
         return issues.filter { !isSuppressed(line: $0.lineNumber, rule: $0.ruleName, in: ranges) }

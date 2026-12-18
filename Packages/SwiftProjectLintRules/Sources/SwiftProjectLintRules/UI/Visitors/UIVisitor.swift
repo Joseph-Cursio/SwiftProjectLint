@@ -184,7 +184,7 @@ class UIVisitor: BasePatternVisitor {
                       name.identifier.text == "body",
                       let accessorBlock = binding.accessorBlock else { continue }
                 let bodyText = accessorBlock.trimmedDescription
-                let lines = bodyText.split(separator: "\n", omittingEmptySubsequences: true)
+                let lines = bodyText.sourceLines
                     .filter { $0.trimmingCharacters(in: .whitespaces).isEmpty == false }
                 return lines.count
             }
