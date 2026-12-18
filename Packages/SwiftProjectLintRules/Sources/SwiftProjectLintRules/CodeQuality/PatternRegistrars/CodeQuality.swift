@@ -153,6 +153,7 @@ class CodeQuality: BasePatternRegistrar {
             LossyStructRebuild(),
             LossyRoundTrip(),
             SubsumedCondition(),
+            UnparenthesizedBitwiseOperator(),
             MapUsedForSideEffects(),
             DisfavoredOverload(),
             RetroactiveConformance(),
