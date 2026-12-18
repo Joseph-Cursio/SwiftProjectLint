@@ -1,4 +1,5 @@
 import Foundation
+import SwiftProjectLintModels
 import SwiftProjectLintVisitors
 import SwiftSyntax
 
@@ -72,7 +73,7 @@ class ViewBuilderComplexityVisitor: BasePatternVisitor {
         name: String,
         node: Syntax
     ) {
-        let lineCount = description.components(separatedBy: .newlines).count
+        let lineCount = description.sourceLines.count
         let statementCount = statements.count
 
         if lineCount > Self.lineThreshold || statementCount > Self.statementThreshold {
