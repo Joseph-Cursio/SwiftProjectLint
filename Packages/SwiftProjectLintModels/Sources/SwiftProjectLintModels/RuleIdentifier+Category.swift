@@ -70,7 +70,7 @@ public extension RuleIdentifier {
              .nonisolatedUnsafe, .taskYieldOffload, .swallowedTaskError,
              .missingCancellationCheck, .fireAndForgetTask,
              .discardedTryResult, .lossyStructRebuild, .lossyRoundTrip, .subsumedCondition,
-             .mapUsedForSideEffects,
+             .unparenthesizedBitwiseOperator, .mapUsedForSideEffects,
              .couldBePrivate, .publicInAppTarget, .couldBePrivateMember,
              .protocolCouldBePrivate, .variableShadowing, .uncheckedSendable,
              .disfavoredOverload, .retroactiveConformance,

@@ -291,6 +291,10 @@ public enum RuleIdentifier: String, CaseIterable, Codable, Sendable {
     /// operand implies it or is implied by it — `x.contains("a") || x.contains("ab")`.
     case subsumedCondition = "Subsumed Condition"
 
+    /// A bitwise operator mixed with another operator, without parentheses, where Swift and C group
+    /// differently — `1 << width - 1` is `(1 << width) - 1` in Swift and `1 << (width - 1)` in C.
+    case unparenthesizedBitwiseOperator = "Unparenthesized Bitwise Operator"
+
     // Other/System Rules
     case fileParsingError = "File Parsing Error"
     case unknown = "Unknown"
