@@ -1,4 +1,5 @@
 import Foundation
+import SwiftProjectLintModels
 
 /// Just enough of Swift's lexical structure to read a `Package.swift` as text: comments,
 /// string literals, bracket depth, top-level declarations and labeled arguments.
@@ -21,7 +22,7 @@ enum ManifestText {
                 result.append(contentsOf: chars[index..<end])
                 index = end
             } else if hasPrefix(chars, "//", at: index) {
-                while index < chars.count, chars[index] != "\n" { index += 1 }
+                while index < chars.count, chars[index].endsSourceLine == false { index += 1 }
             } else if hasPrefix(chars, "/*", at: index) {
                 index = endOfBlockComment(chars, from: index)
                 result.append(" ")
@@ -92,7 +93,7 @@ enum ManifestText {
                 continue
             }
             let end = endOfString(chars, from: index)
-            for position in index..<end where chars[position] != "\n" {
+            for position in index..<end where chars[position].endsSourceLine == false {
                 masked[position] = " "
             }
             index = end
@@ -112,7 +113,7 @@ enum ManifestText {
             if isMultiline, hasPrefix(chars, "\"\"\"", at: index) {
                 return index + 3
             }
-            if isMultiline == false, chars[index] == "\"" || chars[index] == "\n" {
+            if isMultiline == false, chars[index] == "\"" || chars[index].endsSourceLine {
                 return index + 1
             }
             index += 1
@@ -178,7 +179,7 @@ enum ManifestText {
             if depth == 0, chars[position] == "=", position + 1 < chars.count, chars[position + 1] != "=" {
                 return (String(chars[nameStart..<nameEnd]), position + 1)
             }
-            if depth == 0, chars[position] == "\n", position > nameEnd,
+            if depth == 0, chars[position].endsSourceLine, position > nameEnd,
                chars[nameEnd..<position].contains(where: { $0 == ":" }) == false {
                 return nil
             }
