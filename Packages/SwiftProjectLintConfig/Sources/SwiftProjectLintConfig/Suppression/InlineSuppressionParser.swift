@@ -68,7 +68,7 @@ public enum InlineSuppressionParser {
     /// Parses all suppression directives found in `fileContent`.
     public static func parse(fileContent: String) -> [SuppressionDirective] {
         var directives: [SuppressionDirective] = []
-        let lines = fileContent.components(separatedBy: "\n")
+        let lines = fileContent.sourceLines
 
         for (index, rawLine) in lines.enumerated() {
             let lineNumber = index + 1
