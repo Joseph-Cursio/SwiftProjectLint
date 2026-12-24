@@ -21,19 +21,19 @@ Feature: User Defaults Sensitive Data
         | 3    | error    |
         | 4    | error    |
 
-    # The page's example has no ? or !, and is reported, but doesn't compile.
-    @wip @issue:366
     Scenario: Another suite's defaults
       Given the Swift file:
         """swift
         UserDefaults(suiteName: "com.example")?.set(secret, forKey: "token")
         UserDefaults(suiteName: "com.example")!.set(secret, forKey: "token")
+        (UserDefaults(suiteName: "com.example") ?? .standard).set(secret, forKey: "token")
         """
       When the file is checked for "User Defaults Sensitive Data"
       Then these issues are reported:
         | line | severity |
         | 1    | error    |
         | 2    | error    |
+        | 3    | error    |
 
   Rule: A key that only mentions one is not
 

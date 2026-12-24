@@ -18,7 +18,9 @@ Storing passwords, tokens, API keys, or other secrets in `UserDefaults` is a gen
 
 ## Detection
 
-Flags `UserDefaults.standard.set(_:forKey:)` and `UserDefaults(suiteName:...).set(_:forKey:)` calls, and `@AppStorage` property wrapper declarations, where the key string contains a sensitive-sounding name.
+Flags `UserDefaults.standard.set(_:forKey:)` and `UserDefaults(suiteName:...)?.set(_:forKey:)` calls, and `@AppStorage` property wrapper declarations, where the key string contains a sensitive-sounding name. The suite may be unwrapped with `?`, `!` or `??`.
+
+The defaults have to be named in the call. A call on a variable that holds them, such as `defaults.set(token, forKey: "token")`, isn't flagged.
 
 Sensitive detection uses a word-boundary heuristic:
 
@@ -38,7 +40,8 @@ Sensitive detection uses a word-boundary heuristic:
 UserDefaults.standard.set(apiKey, forKey: "apiKey")
 UserDefaults.standard.set(token, forKey: "authToken")
 UserDefaults.standard.set(pwd, forKey: "userPassword")
-UserDefaults(suiteName: "com.example").set(secret, forKey: "token")
+UserDefaults(suiteName: "com.example")?.set(secret, forKey: "token")
+(UserDefaults(suiteName: "com.example") ?? .standard).set(secret, forKey: "token")
 @AppStorage("userPassword") var password: String = ""
 
 // SUPPRESSED — boolean/verb prefix

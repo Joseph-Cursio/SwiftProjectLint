@@ -76,12 +76,41 @@ struct UserDefaultsSensitiveDataVisitorTests {
 
     // MARK: - UserDefaults(suiteName:).set
 
-    @Test func testFlagsSuiteNameVariant() {
-        let source = """
-        UserDefaults(suiteName: "com.example").set(token, forKey: "token")
-        """
-        let issues = issues(for: source)
-        #expect(issues.count == 1)
+    /// The initializer returns an optional, so a call that compiles unwraps it.
+    @Test("another suite's defaults, however they are unwrapped", arguments: [
+        "UserDefaults(suiteName: \"com.example\")?",
+        "UserDefaults(suiteName: \"com.example\")!",
+        "(UserDefaults(suiteName: \"com.example\")!)",
+        "(UserDefaults(suiteName: \"com.example\") ?? .standard)",
+        "(shared ?? UserDefaults.standard)",
+        "(isShared ? UserDefaults(suiteName: \"com.example\")! : .standard)",
+        "(isShared ? .standard : UserDefaults(suiteName: \"com.example\") ?? .standard)",
+        "(isA ? a : isB ? UserDefaults.standard : b)",
+        "(UserDefaults(suiteName: \"com.example\") as? Store)?",
+        "UserDefaults.init(suiteName: \"com.example\")?",
+        "UserDefaults(suiteName: suite)?",
+        "UserDefaults()",
+    ])
+    func suite(_ defaults: String) {
+        #expect(issues(for: "\(defaults).set(token, forKey: \"token\")").count == 1)
+        #expect(issues(for: "\(defaults).set(3, forKey: \"tokenCount\")").isEmpty)
+        #expect(issues(for: "\(defaults).removeObject(forKey: \"token\")").isEmpty)
+    }
+
+    @Test("something else that is unwrapped", arguments: [
+        "Keychain(service: \"com.example\")?",
+        "Keychain(service: \"com.example\")!",
+        "(Keychain(service: \"com.example\") ?? .standard)",
+        "Keychain.init(service: \"com.example\")?",
+        "Keychain(migratingFrom: UserDefaults.standard)?",
+        "UserDefaults.standard.keychain()?",
+        "(UserDefaults.standard.usesKeychain ? keychain : memory)",
+        "(UserDefaults(suiteName: \"com.example\") == nil ? keychain : memory)",
+        "(keychain <| UserDefaults.standard)",
+        "cache?",
+    ])
+    func notDefaults(_ receiver: String) {
+        #expect(issues(for: "\(receiver).set(token, forKey: \"token\")").isEmpty)
     }
 
     // MARK: - @AppStorage
