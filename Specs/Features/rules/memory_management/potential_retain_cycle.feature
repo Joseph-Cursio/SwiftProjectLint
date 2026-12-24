@@ -40,8 +40,6 @@ Feature: Potential Retain Cycle
 
   Rule: The rule's own excluded_paths apply
 
-    # The rule reports its findings in a file called "unknown", so no path matches.
-    @wip @issue:365
     Scenario: Leaving a file out with the rule's excluded_paths
       Given a project MyApp whose issues are "none"
       And the file Legacy/ContentView.swift in MyApp:
