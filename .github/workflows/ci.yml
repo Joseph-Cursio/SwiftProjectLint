@@ -1,11 +1,17 @@
 name: CI
 
+# Building, testing and the self-lint are done locally, with Scripts/check.sh.
+# The macOS job here repeats them on a clean machine, and runs only when it is
+# started by hand (Actions > CI > Run workflow, or `gh workflow run ci.yml
+# --ref <branch>`): GitHub often had no macOS runner free, and the job then
+# waited for a long time or was cancelled. The doc-drift check runs on Linux,
+# in seconds, on every push and pull request to main.
+#
 # Both jobs run on standard GitHub-hosted runners (macos-26, ubuntu-latest),
 # which are free and unlimited because this repository is public. Minutes
 # become billable if the repository goes private (macOS at a 10x multiplier)
 # or if a job moves to a larger runner such as macos-26-xlarge, which is
-# billed even on public repositories. Revisit the push / pull_request
-# triggers before making either change.
+# billed even on public repositories.
 on:
   push:
     branches: [main]
@@ -16,6 +22,7 @@ on:
 jobs:
   test:
     name: Build & test
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v5
