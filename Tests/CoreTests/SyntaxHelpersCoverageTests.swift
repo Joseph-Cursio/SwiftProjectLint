@@ -20,8 +20,16 @@ struct SyntaxHelpersCoverageTests {
     /// Parses source code and runs a PerformanceVisitor to exercise ForEach-related
     /// SyntaxHelpers functions via the visitor's ForEach detection paths.
     private func analyzeWithPerformanceVisitor(_ source: String) -> [LintIssue] {
+        analyze(source, with: PerformanceVisitor(patternCategory: .performance))
+    }
+
+    /// The same for ForEach Self ID, the one user of `isForEachCollectionSafeForSelfID`.
+    private func analyzeWithSelfIDVisitor(_ source: String) -> [LintIssue] {
+        analyze(source, with: ForEachSelfIDVisitor(patternCategory: .performance))
+    }
+
+    private func analyze(_ source: String, with visitor: BasePatternVisitor) -> [LintIssue] {
         let syntax = Parser.parse(source: source)
-        let visitor = PerformanceVisitor(patternCategory: .performance)
         let converter = SourceLocationConverter(fileName: "Test.swift", tree: syntax)
         visitor.setSourceLocationConverter(converter)
         visitor.setFilePath("Test.swift")
@@ -44,7 +52,7 @@ struct SyntaxHelpersCoverageTests {
         }
         """
 
-        let issues = analyzeWithPerformanceVisitor(source)
+        let issues = analyzeWithSelfIDVisitor(source)
         let selfIDIssues = issues.filter {
             $0.message.contains("\\.self") && $0.message.contains("ForEach")
         }
@@ -64,7 +72,7 @@ struct SyntaxHelpersCoverageTests {
         }
         """
 
-        let issues = analyzeWithPerformanceVisitor(source)
+        let issues = analyzeWithSelfIDVisitor(source)
         let selfIDIssues = issues.filter {
             $0.message.contains("\\.self") && $0.message.contains("ForEach")
         }
@@ -84,7 +92,7 @@ struct SyntaxHelpersCoverageTests {
         }
         """
 
-        let issues = analyzeWithPerformanceVisitor(source)
+        let issues = analyzeWithSelfIDVisitor(source)
         let selfIDIssues = issues.filter {
             $0.message.contains("\\.self") && $0.message.contains("ForEach")
         }
@@ -242,9 +250,7 @@ struct SyntaxHelpersCoverageTests {
         }
         """
 
-        let issues = analyzeWithPerformanceVisitor(source)
-        // Edge case: no collection argument; exercises the guard-return-false path
-        // Exercising the code path is the goal; no specific assertion needed
-        _ = issues
+        let issues = analyzeWithSelfIDVisitor(source)
+        #expect(issues.count == 1)
     }
 }
