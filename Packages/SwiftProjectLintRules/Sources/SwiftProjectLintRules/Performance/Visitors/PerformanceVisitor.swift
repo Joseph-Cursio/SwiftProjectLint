@@ -84,7 +84,7 @@ class PerformanceVisitor: BasePatternVisitor {
             if let pattern = binding.pattern.as(IdentifierPatternSyntax.self) {
                 let propertyName = pattern.identifier.text
 
-                if propertyName == "body", isMember(node) {
+                if propertyName == "body", canOpenBody(node) {
                     openBody = OpenBody(Syntax(node))
                 } else if isInViewStruct, !isInViewBody {
                     // Check helper computed property size
@@ -96,7 +96,7 @@ class PerformanceVisitor: BasePatternVisitor {
     }
 
     override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        if node.name.text == "body", isMember(node) {
+        if node.name.text == "body", canOpenBody(node) {
             openBody = OpenBody(Syntax(node))
         } else if isInViewStruct, !isInViewBody {
             // Check helper method size
@@ -171,14 +171,10 @@ class PerformanceVisitor: BasePatternVisitor {
         return .visitChildren
     }
 
-    override func visit(_ node: CodeBlockSyntax) -> SyntaxVisitorContinueKind {
-        // Count statements in view body for size analysis
-        countStatements(node.statements.count)
-        return .visitChildren
-    }
-
+    /// Counts the statements in the view body. Every closure, `case` and `{ … }` block has one such list,
+    /// so counting the block as well would count its statements twice.
     override func visit(_ node: CodeBlockItemListSyntax) -> SyntaxVisitorContinueKind {
-        countStatements(node.count)
+        openBody?.statementCount += node.count
         return .visitChildren
     }
 
@@ -196,13 +192,10 @@ class PerformanceVisitor: BasePatternVisitor {
         closeBody(Syntax(node))
     }
 
-    /// Whether a declaration belongs to a type, rather than to the code of a function or a property.
-    private func isMember(_ node: some DeclSyntaxProtocol) -> Bool {
-        node.parent?.is(MemberBlockItemSyntax.self) == true
-    }
-
-    private func countStatements(_ count: Int) {
-        openBody?.statementCount += count
+    /// Whether a declaration called `body` can be a view's: it belongs to a type, not to the code of a function
+    /// or a property, and no body is open. A type's members never meet an open one, but a protocol's can.
+    private func canOpenBody(_ node: some DeclSyntaxProtocol) -> Bool {
+        openBody == nil && node.parent?.is(MemberBlockItemSyntax.self) == true
     }
 
     /// Reports the body that `declaration` opened, if it is large. Any other declaration closes nothing.

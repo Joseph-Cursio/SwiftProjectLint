@@ -101,6 +101,34 @@ struct LargeViewBodyTests {
         #expect(reported("struct V: View { var body: some View {\nlet title = 1\n\(lines)\n} }").count == findings)
     }
 
+    /// Statements in the braces of an `if` or a function used to count twice.
+    @Test("each statement counts once, wherever it is", arguments: [
+        ("var body: some View {", "}", 30),
+        ("var body: some View { get {", "} }", 30),
+        ("func body(content: Content) -> some View {", "}", 30),
+        // What the statements are in is a statement too.
+        ("var body: some View { VStack {", "} }", 31),
+        ("var body: some View { if isOn {", "} }", 31),
+        ("var body: some View { if isOn { } else {", "} }", 31),
+        ("var body: some View { guard isOn else {", "} }", 31),
+        ("var body: some View { for row in rows {", "} }", 31),
+        ("var body: some View { switch state { case .on:", "} }", 31),
+        ("var body: some View { func row() {", "} }", 31),
+        ("var body: some View { VStack { if isOn {", "} } }", 32),
+    ])
+    func countedOnce(_ opening: String, _ closing: String, _ count: Int) {
+        let lines = (0..<30).map { "Text(\"\($0)\")" }.joined(separator: "\n")
+        #expect(reported("struct Big: View { \(opening)\n\(lines)\n\(closing) }") == [
+            "1 Large view body in 'Big' with \(count) statements",
+        ])
+    }
+
+    @Test("a body of 13 statements in a branch isn't large")
+    func smallBranch() {
+        let lines = (0..<13).map { "Text(\"\($0)\")" }.joined(separator: "\n")
+        #expect(reported("struct V: View { var body: some View { if isOn {\n\(lines)\n} } }").isEmpty)
+    }
+
     @Test("other ways to declare a body", arguments: [
         "struct Big: ViewModifier { func body(content: Content) -> some View {",
         "extension Big: View { var body: some View {",
@@ -131,6 +159,7 @@ struct LargeViewBodyTests {
         ("struct Row: View { var body: some View { Text(\"\") } }", ""),
         ("", "struct Row: View { var body: some View { Text(\"\") } }"),
         ("", "final class Model { let body = 1 }"),
+        ("", "protocol Part { var body: Int { get } }"),
     ])
     func nameOfTheView(_ member: String, _ local: String) throws {
         let found = reported("""
