@@ -15,16 +15,40 @@ import SwiftSyntax
 class PerformanceVisitor: BasePatternVisitor {
     private var currentViewName: String = ""
     var currentFilePath: String = ""
-    private var isInViewBody: Bool = false
-    private var viewBodySize: Int = 0
+
+    /// A `body` that is being walked, and the statements counted in it so far.
+    private struct OpenBody {
+        let declaration: SyntaxIdentifier
+        /// The view's name, for the message.
+        let typeName: String
+        var statementCount = 0
+
+        init(_ declaration: Syntax) {
+            self.declaration = declaration.id
+            typeName = InspectionChainEvaluator.enclosingTypeNames(of: declaration).first ?? ""
+        }
+    }
+
+    /// The body being walked. It stays open until its own declaration ends: a `let` or a function
+    /// inside a body ends neither the body nor its count.
+    private var openBody: OpenBody?
+    private var isInViewBody: Bool { openBody != nil }
+
+    /// What is set aside while a type that a body declares is walked: the type's members aren't in that body.
+    private struct SetAside {
+        let type: SyntaxIdentifier
+        let body: OpenBody
+        let isInViewStruct: Bool
+        let viewName: String
+    }
+
+    private var setAside: [SetAside] = []
 
     /// Statement count above which a `body` is reported as large.
     ///
     /// 25 rather than 20: the number is a judgement about where a body stops being
     /// readable and starts costing type-checker time, and 20 fired on bodies that are
-    /// ordinary SwiftUI composition. Named here because it was written out at three
-    /// comparison sites, where changing one and missing the others would make the rule
-    /// disagree with itself about what "large" means.
+    /// ordinary SwiftUI composition.
     private static let largeViewBodyStatementThreshold = 25
     private var isInViewStruct: Bool = false
 
@@ -41,12 +65,11 @@ class PerformanceVisitor: BasePatternVisitor {
     }
 
     override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
+        enterType(Syntax(node))
         // Check if this is a SwiftUI view
         if isSwiftUIView(node) {
             currentViewName = node.name.text
-            isInViewBody = false
             isInViewStruct = true
-            viewBodySize = 0
             stateVariables.removeAll() // Reset for new view
         }
         return .visitChildren
@@ -60,28 +83,8 @@ class PerformanceVisitor: BasePatternVisitor {
             if let pattern = binding.pattern.as(IdentifierPatternSyntax.self) {
                 let propertyName = pattern.identifier.text
 
-                if propertyName == "body" {
-                    isInViewBody = true
-                    viewBodySize = 0
-                    // If this is a computed property, walk its accessor block immediately
-                    if let accessorBlock = binding.accessorBlock,
-                       case .getter(let stmts) = accessorBlock.accessors {
-                        self.walk(stmts)
-                        // After walking, check and report large body
-                        if viewBodySize > Self.largeViewBodyStatementThreshold {
-                            addIssue(
-                                severity: .warning,
-                                message: "Large view body in '\(currentViewName)' with \(viewBodySize) statements",
-                                filePath: currentFilePath,
-                                lineNumber: getLineNumber(for: Syntax(node)),
-                                suggestion: "Consider breaking down this view into smaller subviews",
-                                ruleName: .largeViewBody
-                            )
-                        }
-                        isInViewBody = false
-                        viewBodySize = 0
-                        return .skipChildren
-                    }
+                if propertyName == "body", canOpenBody(node) {
+                    openBody = OpenBody(Syntax(node))
                 } else if isInViewStruct, !isInViewBody {
                     // Check helper computed property size
                     checkHelperSize(node: Syntax(node), name: propertyName)
@@ -92,9 +95,8 @@ class PerformanceVisitor: BasePatternVisitor {
     }
 
     override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        if node.name.text == "body" {
-            isInViewBody = true
-            viewBodySize = 0
+        if node.name.text == "body", canOpenBody(node) {
+            openBody = OpenBody(Syntax(node))
         } else if isInViewStruct, !isInViewBody {
             // Check helper method size
             checkHelperSize(node: Syntax(node), name: node.name.text)
@@ -146,18 +148,10 @@ class PerformanceVisitor: BasePatternVisitor {
         return .visitChildren
     }
 
-    override func visit(_ node: CodeBlockSyntax) -> SyntaxVisitorContinueKind {
-        if isInViewBody {
-            // Count statements in view body for size analysis
-            viewBodySize += node.statements.count
-        }
-        return .visitChildren
-    }
-
+    /// Counts the statements in the view body. Every closure, `case` and `{ … }` block has one such list,
+    /// so counting the block as well would count its statements twice.
     override func visit(_ node: CodeBlockItemListSyntax) -> SyntaxVisitorContinueKind {
-        if isInViewBody {
-            viewBodySize += node.count
-        }
+        openBody?.statementCount += node.count
         return .visitChildren
     }
 
@@ -168,33 +162,32 @@ class PerformanceVisitor: BasePatternVisitor {
     }
 
     override func visitPost(_ node: VariableDeclSyntax) {
-        if isInViewBody, viewBodySize > Self.largeViewBodyStatementThreshold {
-            addIssue(
-                severity: .warning,
-                message: "Large view body in '\(currentViewName)' with \(viewBodySize) statements",
-                filePath: currentFilePath,
-                lineNumber: getLineNumber(for: Syntax(node)),
-                suggestion: "Consider breaking down this view into smaller subviews",
-                ruleName: .largeViewBody
-            )
-        }
-        isInViewBody = false
-        viewBodySize = 0
+        closeBody(Syntax(node))
     }
 
     override func visitPost(_ node: FunctionDeclSyntax) {
-        if isInViewBody, viewBodySize > Self.largeViewBodyStatementThreshold {
-            addIssue(
-                severity: .warning,
-                message: "Large view body in '\(currentViewName)' with \(viewBodySize) statements",
-                filePath: currentFilePath,
-                lineNumber: getLineNumber(for: Syntax(node)),
-                suggestion: "Consider breaking down this view into smaller subviews",
-                ruleName: .largeViewBody
-            )
-        }
-        isInViewBody = false
-        viewBodySize = 0
+        closeBody(Syntax(node))
+    }
+
+    /// Whether a declaration called `body` can be a view's: it belongs to a type, not to the code of a function
+    /// or a property, and no body is open. A type's members never meet an open one, but a protocol's can.
+    private func canOpenBody(_ node: some DeclSyntaxProtocol) -> Bool {
+        openBody == nil && node.parent?.is(MemberBlockItemSyntax.self) == true
+    }
+
+    /// Reports the body that `declaration` opened, if it is large. Any other declaration closes nothing.
+    private func closeBody(_ declaration: Syntax) {
+        guard let body = openBody, body.declaration == declaration.id else { return }
+        openBody = nil
+        guard body.statementCount > Self.largeViewBodyStatementThreshold else { return }
+        addIssue(
+            severity: .warning,
+            message: "Large view body in '\(body.typeName)' with \(body.statementCount) statements",
+            filePath: currentFilePath,
+            lineNumber: getLineNumber(for: declaration),
+            suggestion: "Consider breaking down this view into smaller subviews",
+            ruleName: .largeViewBody
+        )
     }
 
     override func visit(_ _: AccessorBlockSyntax) -> SyntaxVisitorContinueKind {
@@ -208,6 +201,53 @@ class PerformanceVisitor: BasePatternVisitor {
         if isSwiftUIView(node) {
             isInViewStruct = false
         }
+        leaveType(Syntax(node))
+    }
+
+    // MARK: - Types declared in a body
+
+    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
+        enterType(Syntax(node))
+        return .visitChildren
+    }
+
+    override func visitPost(_ node: ClassDeclSyntax) {
+        leaveType(Syntax(node))
+    }
+
+    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
+        enterType(Syntax(node))
+        return .visitChildren
+    }
+
+    override func visitPost(_ node: EnumDeclSyntax) {
+        leaveType(Syntax(node))
+    }
+
+    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
+        enterType(Syntax(node))
+        return .visitChildren
+    }
+
+    override func visitPost(_ node: ActorDeclSyntax) {
+        leaveType(Syntax(node))
+    }
+
+    private func enterType(_ type: Syntax) {
+        guard let body = openBody else { return }
+        setAside.append(SetAside(
+            type: type.id, body: body, isInViewStruct: isInViewStruct, viewName: currentViewName
+        ))
+        openBody = nil
+        isInViewStruct = false
+    }
+
+    private func leaveType(_ type: Syntax) {
+        guard let outer = setAside.last, outer.type == type.id else { return }
+        setAside.removeLast()
+        openBody = outer.body
+        isInViewStruct = outer.isInViewStruct
+        currentViewName = outer.viewName
     }
 
     /// Reports a warning when a helper computed property or method in a View struct

@@ -11,7 +11,7 @@
 A view body with more than 25 statements is difficult to comprehend and slows Xcode's type-checker. SwiftUI's type inference is applied to the entire `body` expression at once; very large bodies can cause compilation timeouts and degraded editor responsiveness.
 
 ### Discussion
-`PerformanceVisitor` triggers this rule when the `body` getter contains more than 25 statements. The statement count targets the actual type-checker bottleneck — the body expression itself.
+`PerformanceVisitor` triggers this rule when the `body` getter contains more than 25 statements. The statement count targets the actual type-checker bottleneck — the body expression itself. Statements inside closures and braces count too, each once: an `if` with two views in it is three statements. So do declarations such as `let`, but not the members of a type declared in the body. The finding is on the first line of the declaration of `body`, which is that of its attribute if it has one there.
 
 Note: A related rule, **Large View Helper**, flags individual helper computed properties or methods within a View struct that exceed 50 lines. Well-factored views with many small helpers do not trigger either rule.
 

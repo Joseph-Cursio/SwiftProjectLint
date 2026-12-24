@@ -3,7 +3,7 @@ import SwiftProjectLintVisitors
 import Testing
 
 extension PerformanceVisitorCoverageTests {
-    // MARK: - CodeBlockSyntax statement counting in view body (lines 160-163)
+    // MARK: - Statement counting in view body
 
     @Test("counts statements in code blocks within view body")
     func countsStatementsInCodeBlocks() {
@@ -24,7 +24,6 @@ extension PerformanceVisitorCoverageTests {
         """
 
         let visitor = makeVisitor(source: source)
-        // The code block and item list counting paths should be exercised
         // No large body issue expected since < 20 statements
         let largeBodyIssues = visitor.detectedIssues.filter {
             $0.ruleName == .largeViewBody
