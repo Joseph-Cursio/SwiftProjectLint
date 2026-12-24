@@ -9,7 +9,6 @@ import SwiftSyntax
 
 /// A SwiftSyntax visitor that detects performance anti-patterns in SwiftUI code.
 ///
-/// - Expensive operations in view body
 /// - ForEach without proper ID
 /// - Large view bodies
 /// - Unnecessary view updates
@@ -104,25 +103,6 @@ class PerformanceVisitor: BasePatternVisitor {
     }
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        // Check for expensive operations in view body
-        if isInViewBody {
-            if let calledExpr = node.calledExpression.as(DeclReferenceExprSyntax.self) {
-                let functionName = calledExpr.baseName.text
-                let expensiveOperations = ["sorted", "filter", "map", "reduce", "flatMap", "compactMap"]
-
-                if expensiveOperations.contains(functionName) {
-                    addIssue(
-                        severity: .warning,
-                        message: "Expensive operation '\(functionName)' in view body may cause performance issues",
-                        filePath: currentFilePath,
-                        lineNumber: getLineNumber(for: Syntax(node)),
-                        suggestion: "Move expensive operations outside of view body or use lazy evaluation",
-                        ruleName: .expensiveOperationInViewBody
-                    )
-                }
-            }
-        }
-
         // Check for ForEach without ID
         if let calledExpr = node.calledExpression.as(DeclReferenceExprSyntax.self),
            calledExpr.baseName.text == SwiftUIViewType.forEach.rawValue {

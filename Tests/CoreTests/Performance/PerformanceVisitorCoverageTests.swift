@@ -8,7 +8,6 @@ import Testing
 /// Coverage tests for uncovered paths in PerformanceVisitor.swift:
 /// - body computed property with getter accessing large view body (line 56, 61-73)
 /// - helper method/property size check (lines 89-91)
-/// - expensive operations in view body (lines 105-112)
 /// - MemberAccessExprSyntax tracking in body (line 148)
 /// - CodeBlockSyntax / CodeBlockItemListSyntax counting (lines 160-163)
 /// - visitPost large body detection for VariableDeclSyntax (lines 180-188)
@@ -29,68 +28,6 @@ struct PerformanceVisitorCoverageTests {
         visitor.setFilePath(filePath)
         visitor.walk(syntax)
         return visitor
-    }
-
-    // MARK: - Expensive operations in view body (lines 105-112)
-
-    @Test("detects sorted free function call in view body")
-    func detectsSortedInViewBody() {
-        // The visitor checks for DeclReferenceExprSyntax (free function calls),
-        // not method calls like items.sorted(). Using sorted(items) syntax.
-        let source = """
-        struct ListView: View {
-            @State private var items: [String] = []
-            var body: some View {
-                let result = sorted(items)
-                Text(result.description)
-            }
-        }
-        """
-
-        let visitor = makeVisitor(source: source)
-        let expensiveIssues = visitor.detectedIssues.filter {
-            $0.ruleName == .expensiveOperationInViewBody
-        }
-        #expect(expensiveIssues.count == 1)
-        if let issue = expensiveIssues.first {
-            #expect(issue.message.contains("sorted"))
-        }
-    }
-
-    @Test("detects reduce free function call in view body")
-    func detectsReduceInViewBody() {
-        let source = """
-        struct ReduceView: View {
-            var body: some View {
-                let total = reduce([1, 2, 3], 0)
-                Text("\\(total)")
-            }
-        }
-        """
-
-        let visitor = makeVisitor(source: source)
-        let expensiveIssues = visitor.detectedIssues.filter {
-            $0.ruleName == .expensiveOperationInViewBody
-        }
-        #expect(expensiveIssues.count == 1)
-    }
-
-    @Test("detects compactMap free function call in view body")
-    func detectsCompactMapInViewBody() {
-        let source = """
-        struct CompactMapView: View {
-            var body: some View {
-                let items = compactMap([nil, "a", nil])
-                Text(items.description)
-            }
-        }
-        """
-
-        let visitor = makeVisitor(source: source)
-        let expensiveIssues = visitor.detectedIssues.filter {
-            $0.ruleName == .expensiveOperationInViewBody
-        }
-        #expect(expensiveIssues.count == 1)
     }
 
     // MARK: - Large view body via visitPost on VariableDeclSyntax (lines 180-188)

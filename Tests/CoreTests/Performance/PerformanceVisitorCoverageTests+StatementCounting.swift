@@ -32,27 +32,6 @@ extension PerformanceVisitorCoverageTests {
         #expect(largeBodyIssues.isEmpty)
     }
 
-    // MARK: - No expensive operations outside view body
-
-    @Test("does not flag expensive operations outside view body")
-    func noFlagOutsideViewBody() {
-        let source = """
-        struct SafeView: View {
-            let items = [1, 2, 3].sorted()
-
-            var body: some View {
-                Text("Hello")
-            }
-        }
-        """
-
-        let visitor = makeVisitor(source: source)
-        let expensiveIssues = visitor.detectedIssues.filter {
-            $0.ruleName == .expensiveOperationInViewBody
-        }
-        #expect(expensiveIssues.isEmpty)
-    }
-
     // MARK: - AccessorBlockSyntax coverage (lines 208-210)
 
     @Test("accessor block inside view body is visited without crash")
