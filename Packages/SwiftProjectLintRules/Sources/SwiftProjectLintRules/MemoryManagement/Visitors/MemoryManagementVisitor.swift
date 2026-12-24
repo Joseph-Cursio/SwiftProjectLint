@@ -18,9 +18,6 @@ class MemoryManagementVisitor: BasePatternVisitor {
 
     internal var config: Configuration
 
-    /// The current file path.
-    private var currentFilePath: String?
-
     required init(pattern: SyntaxPattern, viewMode: SyntaxTreeViewMode = .sourceAccurate) {
         self.config = Configuration(
             maxArraySize: 100,
@@ -105,7 +102,7 @@ class MemoryManagementVisitor: BasePatternVisitor {
                         addIssue(
                             severity: .warning,
                             message: "Potential retain cycle with '\(variableName)'",
-                            filePath: currentFilePath ?? "unknown",
+                            filePath: getFilePath(for: Syntax(node)),
                             lineNumber: getLineNumber(for: Syntax(node)),
                             suggestion: "Review object lifecycle and consider using weak references or " +
                                         "dependency injection",
@@ -135,7 +132,7 @@ class MemoryManagementVisitor: BasePatternVisitor {
                         addIssue(
                             severity: .info,
                             message: "Large array in @State may cause performance issues",
-                            filePath: currentFilePath ?? "unknown",
+                            filePath: getFilePath(for: Syntax(node)),
                             lineNumber: getLineNumber(for: Syntax(node)),
                             suggestion: "Consider using @StateObject with a view model to manage large collections",
                             ruleName: .largeObjectInState
