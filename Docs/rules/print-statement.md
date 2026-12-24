@@ -13,11 +13,14 @@
 `PrintStatementVisitor` detects bare `print()` and `debugPrint()` calls by matching `FunctionCallExprSyntax` where the called expression is a `DeclReferenceExprSyntax` with the name "print" or "debugPrint". Member access calls like `textField.print()` are not flagged.
 
 **Context-aware severity:**
-- `print()`/`debugPrint()` inside `#if DEBUG` → **suppressed** (compiled out in release builds)
+- `print()`/`debugPrint()` in [debug-only code](#debug-only-code) → **suppressed** (compiled out in release builds)
 - `print()` in production code → **warning**: "use os.Logger for structured logging"
 - `debugPrint()` in production code → **warning**: "likely left over from debugging"
 
 This rule is also suppressed for test files and executable targets in Swift Packages (where `print()` is the correct stdout mechanism).
+
+### Debug-only code
+Code that only a debug build compiles is not reported: what is under `#if DEBUG`, and under the `#else` of `#if !DEBUG`. The `#else` of `#if DEBUG` is what a release build compiles, so it is reported. So is code under a condition that a release build can also meet, such as `#if DEBUG || BETA`. Each condition is judged on its own, so a branch that is debug-only through several of them together, such as `#elseif os(iOS)` after `#if !DEBUG && os(iOS)`, is reported too.
 
 ### Executable targets are excluded
 `print` to stdout is a command-line tool's interface, not logging — routing it to `os.Logger` would send the output to the unified log and print nothing. Source under an `.executableTarget` is therefore excluded, and that now includes executable targets declared in **nested** packages: an Xcode project has no manifest at its root, so a CLI living in a package beside the app used to be reported for the output the user asked for.

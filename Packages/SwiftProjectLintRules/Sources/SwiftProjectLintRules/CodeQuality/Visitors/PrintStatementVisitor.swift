@@ -5,31 +5,14 @@ import SwiftSyntax
 /// A SwiftSyntax visitor that detects `print()` and `debugPrint()` calls.
 ///
 /// Context-aware severity:
-/// - `print()`/`debugPrint()` inside `#if DEBUG` → suppressed (compiled out in release)
+/// - `print()`/`debugPrint()` in debug-only code (`isInDebugOnlyCode`) → suppressed (compiled out
+///   in release)
 /// - `print()` in production code → `.warning`
 /// - `debugPrint()` in production code → `.warning` (stronger signal, debug-only tool)
 final class PrintStatementVisitor: BasePatternVisitor {
 
-    private var insideIfDebug = false
-
     required init(pattern: SyntaxPattern, viewMode: SyntaxTreeViewMode = .sourceAccurate) {
         super.init(pattern: pattern, viewMode: viewMode)
-    }
-
-    // MARK: - Track #if DEBUG
-
-    override func visit(_ node: IfConfigDeclSyntax) -> SyntaxVisitorContinueKind {
-        for clause in node.clauses {
-            if let condition = clause.condition,
-               condition.trimmedDescription == "DEBUG" {
-                insideIfDebug = true
-            }
-        }
-        return .visitChildren
-    }
-
-    override func visitPost(_ _: IfConfigDeclSyntax) {
-        insideIfDebug = false
     }
 
     // MARK: - Detect print/debugPrint
@@ -43,8 +26,8 @@ final class PrintStatementVisitor: BasePatternVisitor {
             return .visitChildren
         }
 
-        // Suppress inside #if DEBUG — compiled out in release
-        if insideIfDebug { return .visitChildren }
+        // Compiled out in release
+        if node.isInDebugOnlyCode { return .visitChildren }
 
         let isDebugPrint = funcName == "debugPrint"
         let message: String

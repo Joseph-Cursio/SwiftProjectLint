@@ -28,33 +28,13 @@ final class LoggingSensitiveDataVisitor: BasePatternVisitor {
         "NSLog"
     ]
 
-    private var insideIfDebug = false
-
     required init(pattern: SyntaxPattern, viewMode: SyntaxTreeViewMode = .sourceAccurate) {
         super.init(pattern: pattern, viewMode: viewMode)
-    }
-
-    // MARK: - Track #if DEBUG
-
-    override func visit(_ node: IfConfigDeclSyntax) -> SyntaxVisitorContinueKind {
-        for clause in node.clauses {
-            if let condition = clause.condition,
-               condition.trimmedDescription == "DEBUG" {
-                insideIfDebug = true
-            }
-        }
-        return .visitChildren
-    }
-
-    override func visitPost(_ _: IfConfigDeclSyntax) {
-        insideIfDebug = false
     }
 
     // MARK: - Detect logging calls with sensitive arguments
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard insideIfDebug == false else { return .visitChildren }
-
         let isLoggingCall: Bool
         if let declRef = node.calledExpression.as(DeclReferenceExprSyntax.self) {
             isLoggingCall = Self.loggingFunctions.contains(declRef.baseName.text)
@@ -65,7 +45,7 @@ final class LoggingSensitiveDataVisitor: BasePatternVisitor {
             isLoggingCall = false
         }
 
-        guard isLoggingCall else { return .visitChildren }
+        guard isLoggingCall, node.isInDebugOnlyCode == false else { return .visitChildren }
 
         // Scan arguments for sensitive variable references
         let finder = SensitiveReferenceFinder()
@@ -103,7 +83,7 @@ final class LoggingSensitiveDataVisitor: BasePatternVisitor {
 
         override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
             let name = node.baseName.text
-            if containsSensitiveWord(name), hasPrivacyRedaction(node) == false {
+            if containsSensitiveWord(name), hasPrivacyRedaction(node) == false, node.isInDebugOnlyCode == false {
                 sensitiveNames.append(name)
             }
             return .visitChildren

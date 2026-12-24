@@ -23,8 +23,11 @@ The rule uses four detection strategies:
 
 ### Suppression
 - Placeholder values: `YOUR_API_KEY_HERE`, `REPLACE_ME`, `TODO`, `CHANGEME`, etc.
-- Code inside `#if DEBUG` blocks
+- Code that only a debug build compiles; see [debug-only code](#debug-only-code)
 - Short strings (< 20 chars) in test files
+
+### Debug-only code
+Code that only a debug build compiles is not reported: what is under `#if DEBUG`, and under the `#else` of `#if !DEBUG`. The `#else` of `#if DEBUG` is what a release build compiles, so it is reported. So is code under a condition that a release build can also meet, such as `#if DEBUG || BETA`. Each condition is judged on its own, so a branch that is debug-only through several of them together, such as `#elseif os(iOS)` after `#if !DEBUG && os(iOS)`, is reported too.
 
 ### Non-Violating Examples
 ```swift

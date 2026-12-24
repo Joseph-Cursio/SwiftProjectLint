@@ -103,12 +103,9 @@ class PerformanceVisitor: BasePatternVisitor {
     }
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        // Check for ForEach without ID or with .self as ID
+        // Check for ForEach without ID
         if let calledExpr = node.calledExpression.as(DeclReferenceExprSyntax.self),
            calledExpr.baseName.text == SwiftUIViewType.forEach.rawValue {
-            // First check for \.self usage in id parameter
-            detectForEachSelfID(node)
-
             var hasExplicitID = false
 
             for argument in node.arguments where argument.label?.text == "id" {

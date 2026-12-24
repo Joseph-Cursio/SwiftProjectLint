@@ -12,10 +12,8 @@ import SwiftSyntax
 /// - The URL targets localhost (`localhost`, `127.0.0.1`, `[::1]`).
 /// - The URL uses an RFC 2606 reserved domain (`example.com`, `example.org`, etc.).
 /// - The file path contains `/Tests/` or `/XCTests/`.
-/// - The string appears inside an `#if DEBUG` block.
+/// - The string is in debug-only code (`isInDebugOnlyCode`).
 final class InsecureTransportVisitor: BasePatternVisitor {
-
-    private var debugIfDepth: Int = 0
 
     // MARK: - Insecure Schemes
 
@@ -43,37 +41,16 @@ final class InsecureTransportVisitor: BasePatternVisitor {
         super.setFilePath(filePath)
     }
 
-    // MARK: - #if DEBUG Tracking
-
-    override func visit(_ node: IfConfigDeclSyntax) -> SyntaxVisitorContinueKind {
-        for clause in node.clauses {
-            if let condition = clause.condition,
-               condition.trimmedDescription == "DEBUG" {
-                debugIfDepth += 1
-            }
-        }
-        return .visitChildren
-    }
-
-    override func visitPost(_ node: IfConfigDeclSyntax) {
-        for clause in node.clauses {
-            if let condition = clause.condition,
-               condition.trimmedDescription == "DEBUG" {
-                debugIfDepth -= 1
-            }
-        }
-    }
-
     // MARK: - String Literal Detection
 
     override func visit(_ node: StringLiteralExprSyntax) -> SyntaxVisitorContinueKind {
-        guard debugIfDepth == 0 else { return .visitChildren }
         guard isNonTestFile(storedFilePath) else { return .visitChildren }
 
         guard let urlString = extractStringValue(from: node),
               isInsecureScheme(urlString),
               !isLocalhost(urlString),
-              !isReservedDomain(urlString) else {
+              !isReservedDomain(urlString),
+              !node.isInDebugOnlyCode else {
             return .visitChildren
         }
 

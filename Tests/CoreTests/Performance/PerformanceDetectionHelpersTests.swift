@@ -5,12 +5,21 @@ import SwiftProjectLintVisitors
 import SwiftSyntax
 import Testing
 
-@Suite("ForEach ID detection via PerformanceVisitor")
+@Suite("ForEach ID detection")
 struct PerformanceDetectionHelpersTests {
 
+    /// The visitor for ForEach Without ID.
     private func makeVisitor(source: String) -> PerformanceVisitor {
+        walk(PerformanceVisitor(patternCategory: .performance), over: source)
+    }
+
+    /// The visitor for ForEach Self ID.
+    private func makeSelfIDVisitor(source: String) -> ForEachSelfIDVisitor {
+        walk(ForEachSelfIDVisitor(patternCategory: .performance), over: source)
+    }
+
+    private func walk<Visitor: BasePatternVisitor>(_ visitor: Visitor, over source: String) -> Visitor {
         let syntax = Parser.parse(source: source)
-        let visitor = PerformanceVisitor(patternCategory: .performance)
         visitor.setFilePath("test.swift")
         visitor.walk(syntax)
         return visitor
@@ -29,7 +38,7 @@ struct PerformanceDetectionHelpersTests {
         }
         """
 
-        let visitor = makeVisitor(source: source)
+        let visitor = makeSelfIDVisitor(source: source)
         let forEachSelfIssues = visitor.detectedIssues.filter {
             $0.message.contains("ForEach") && $0.message.contains("self")
         }
@@ -52,7 +61,7 @@ struct PerformanceDetectionHelpersTests {
         }
         """
 
-        let visitor = makeVisitor(source: source)
+        let visitor = makeSelfIDVisitor(source: source)
         let forEachSelfIssues = visitor.detectedIssues.filter {
             $0.message.contains("ForEach") && $0.message.contains("self")
         }
@@ -76,7 +85,7 @@ struct PerformanceDetectionHelpersTests {
         }
         """
 
-        let visitor = makeVisitor(source: source)
+        let visitor = makeSelfIDVisitor(source: source)
         let forEachSelfIssues = visitor.detectedIssues.filter {
             $0.message.contains("self")
         }
@@ -119,7 +128,7 @@ struct PerformanceDetectionHelpersTests {
         }
         """
 
-        let visitor = makeVisitor(source: source)
+        let visitor = makeSelfIDVisitor(source: source)
         let forEachSelfIssues = visitor.detectedIssues.filter {
             $0.message.contains("ForEach") && $0.message.contains("self")
         }
@@ -140,7 +149,7 @@ struct PerformanceDetectionHelpersTests {
         }
         """
 
-        let visitor = makeVisitor(source: source)
+        let visitor = makeSelfIDVisitor(source: source)
         let forEachSelfIssues = visitor.detectedIssues.filter {
             $0.message.contains("ForEach") && $0.message.contains("self")
         }
@@ -163,7 +172,7 @@ struct PerformanceDetectionHelpersTests {
         }
         """
 
-        let visitor = makeVisitor(source: source)
+        let visitor = makeSelfIDVisitor(source: source)
         let forEachSelfIssues = visitor.detectedIssues.filter {
             $0.message.contains("ForEach") && $0.message.contains("self")
         }
@@ -186,7 +195,7 @@ struct PerformanceDetectionHelpersTests {
         }
         """
 
-        let visitor = makeVisitor(source: source)
+        let visitor = makeSelfIDVisitor(source: source)
         let forEachSelfIssues = visitor.detectedIssues.filter {
             $0.message.contains("ForEach") && $0.message.contains("self")
         }
@@ -207,7 +216,7 @@ struct PerformanceDetectionHelpersTests {
         }
         """
 
-        let visitor = makeVisitor(source: source)
+        let visitor = makeSelfIDVisitor(source: source)
         let hashValueIssues = visitor.detectedIssues.filter {
             $0.message.contains("hashValue")
         }
@@ -229,7 +238,7 @@ struct PerformanceDetectionHelpersTests {
         }
         """
 
-        let visitor = makeVisitor(source: source)
+        let visitor = makeSelfIDVisitor(source: source)
         let hashValueIssues = visitor.detectedIssues.filter {
             $0.message.contains("hashValue")
         }

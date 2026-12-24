@@ -27,6 +27,7 @@ That runs the scenarios, and the tests of their steps. Each scenario's test case
 | [Features/cli/exit_codes.feature](Features/cli/exit_codes.feature) | What the command line tool exits with |
 | [Features/cli/warnings.feature](Features/cli/warnings.feature) | What it warns about in a configuration file or a suppression comment |
 | [Features/rules/](Features/rules) | The examples on a rule's page in `Docs/rules/`, one feature per rule, by category |
+| [Features/rules/debug_only_code.feature](Features/rules/debug_only_code.feature) | Which code the five rules that leave out debug-only code leave out |
 | [STEPS.md](STEPS.md) | The step vocabulary: every phrase a feature may use, and what it does |
 | [SwiftProjectLintSpecs/](SwiftProjectLintSpecs) | The test target: the step definitions, their own tests, and the tests that run every feature |
 
