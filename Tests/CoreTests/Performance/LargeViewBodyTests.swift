@@ -1,11 +1,7 @@
 import Core
 import Foundation
-import SwiftParser
 import SwiftProjectLintModels
 import SwiftProjectLintRegistry
-@testable import SwiftProjectLintRules
-import SwiftProjectLintVisitors
-import SwiftSyntax
 import Testing
 
 /// The Large View Body rule counts the whole body, whatever is declared inside it.
@@ -224,20 +220,5 @@ struct LargeViewBodyTests {
             }
         }
         """, rule: .largeViewHelper).isEmpty)
-    }
-
-    @Test("state read after a declaration is read in the body")
-    func stateReadAfterDeclaration() {
-        let visitor = PerformanceVisitor(patternCategory: .performance)
-        visitor.walk(Parser.parse(source: """
-        struct Counter: View {
-            @State private var count = 0
-            var body: some View {
-                let title = "A"
-                Text(title + "\\(self.count)")
-            }
-        }
-        """))
-        #expect(visitor.stateVariables["count"]?.isUsedInViewBody == true)
     }
 }

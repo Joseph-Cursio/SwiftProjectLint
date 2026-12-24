@@ -28,7 +28,6 @@ public enum RuleIdentifier: String, CaseIterable, Codable, Sendable {
     case largeViewHelper = "Large View Helper"
     case forEachSelfID = "ForEach Self ID"
     case volatileViewID = "Volatile View ID"
-    case unnecessaryViewUpdate = "Unnecessary View Update"
     case viewBuilderComplexity = "ViewBuilder Complexity"
     case customModifierPerformance = "Custom Modifier Performance"
     case deprecatedAnimation = "Deprecated Animation"
