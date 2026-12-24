@@ -11,7 +11,7 @@ import SwiftSyntax
 ///
 /// **Detection:** Flags:
 /// 1. `UserDefaults.standard.set(value, forKey: "sensitiveKey")` calls
-/// 2. `UserDefaults(suiteName:...).set(value, forKey: "sensitiveKey")` calls
+/// 2. `UserDefaults(suiteName:...)?.set(value, forKey: "sensitiveKey")` calls, and those with `!` or `??`
 /// 3. `@AppStorage("sensitiveKey")` property wrapper declarations
 ///
 /// where the key contains a sensitive word (`password`, `token`, `secret`, `auth`,
@@ -124,12 +124,39 @@ final class UserDefaultsSensitiveDataVisitor: BasePatternVisitor {
         if let declRef = expr.as(DeclReferenceExprSyntax.self) {
             return declRef.baseName.text == "UserDefaults"
         }
-        // UserDefaults(suiteName: "com.example") — constructor call
-        if let call = expr.as(FunctionCallExprSyntax.self),
-           let declRef = call.calledExpression.as(DeclReferenceExprSyntax.self) {
-            return declRef.baseName.text == "UserDefaults"
+        // UserDefaults(suiteName: "com.example") or UserDefaults.init(suiteName: "com.example")
+        if let call = expr.as(FunctionCallExprSyntax.self) {
+            let initializer = call.calledExpression.as(MemberAccessExprSyntax.self)
+            let type = initializer?.declName.baseName.text == "init" ? initializer?.base : call.calledExpression
+            return type?.as(DeclReferenceExprSyntax.self)?.baseName.text == "UserDefaults"
+        }
+        // A suite's initializer returns an optional: `…?.set`, `…!.set`, `(… ?? .standard).set`
+        if let chained = expr.as(OptionalChainingExprSyntax.self) {
+            return expressionInvolvesUserDefaults(chained.expression)
+        }
+        if let unwrapped = expr.as(ForceUnwrapExprSyntax.self) {
+            return expressionInvolvesUserDefaults(unwrapped.expression)
+        }
+        if let parenthesized = expr.as(TupleExprSyntax.self), parenthesized.elements.count == 1 {
+            return expressionInvolvesUserDefaults(parenthesized.elements.first?.expression)
+        }
+        if let sequence = expr.as(SequenceExprSyntax.self) {
+            return possibleResults(of: sequence).contains { expressionInvolvesUserDefaults($0) }
         }
         return false
+    }
+
+    /// The operands that a sequence of operators may have as its result: those of `??`, and the branches of
+    /// `… ? … : …` but not its condition. Any other operator makes something new of its operands.
+    private func possibleResults(of sequence: SequenceExprSyntax) -> [ExprSyntax] {
+        let elements = Array(sequence.elements)
+        let branches = elements.compactMap { $0.as(UnresolvedTernaryExprSyntax.self)?.thenExpression }
+        let last = elements.lastIndex { $0.is(UnresolvedTernaryExprSyntax.self) }.map { elements[($0 + 1)...] }
+            ?? elements[...]
+        let hasOtherOperator = last.contains { element in
+            element.as(BinaryOperatorExprSyntax.self).map { $0.operator.text != "??" } ?? false
+        }
+        return hasOtherOperator ? branches : branches + last
     }
 
     // MARK: - @AppStorage Key Extraction
