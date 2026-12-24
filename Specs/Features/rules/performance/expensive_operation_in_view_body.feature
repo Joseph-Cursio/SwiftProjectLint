@@ -1,12 +1,10 @@
 Feature: Expensive Operation in View Body
 
-  Reports sorting, filtering and the like in a view's `body`, which runs again on each redraw. The examples are those on
-  the rule's page, Docs/rules/expensive-operation-in-view-body.md.
+  Reports sorting, filtering and the like in a view's `body`, which runs again on each redraw. The examples are based on
+  those on the rule's page, Docs/rules/expensive-operation-in-view-body.md.
 
   Rule: An expensive operation in a body is reported, as a warning
 
-    # Only a function called by its bare name is reported, as in sorted(items), and never a method.
-    @wip @issue:364
     Scenario: The violating example
       Given the Swift file:
         """swift
@@ -45,3 +43,43 @@ Feature: Expensive Operation in View Body
         """
       When the file is checked for "Expensive Operation in View Body"
       Then nothing is reported
+
+    Scenario Outline: In code that runs later: <statement>
+      Given the Swift file:
+        """swift
+        struct ItemListView: View {
+            @State private var items: [Item] = []
+            var body: some View {
+                <statement>
+            }
+        }
+        """
+      When the file is checked for "Expensive Operation in View Body"
+      Then nothing is reported
+
+      Examples:
+        | statement                                                      |
+        | Button("Sort") { items = items.sorted() }                      |
+        | List(items) { Row($0) }.onAppear { items = items.sorted() }    |
+
+  Rule: Nor is one that costs little
+
+    Scenario Outline: <statement>
+      Given the Swift file:
+        """swift
+        struct ItemListView: View {
+            let items: [Item]
+            let subtitle: String?
+            var body: some View {
+                <statement>
+            }
+        }
+        """
+      When the file is checked for "Expensive Operation in View Body"
+      Then nothing is reported
+
+      Examples:
+        | statement                                                   |
+        | ForEach(items.lazy.filter { $0.isOpen }) { Row($0) }        |
+        | ForEach(Theme.allCases.filter { $0 != .plain }) { Row($0) } |
+        | subtitle.map { Text($0) }                                   |

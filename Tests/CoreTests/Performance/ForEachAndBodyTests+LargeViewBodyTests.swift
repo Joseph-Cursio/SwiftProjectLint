@@ -1,6 +1,8 @@
+import Core
 import Foundation
 import SwiftParser
 import SwiftProjectLintModels
+import SwiftProjectLintRegistry
 import SwiftProjectLintVisitors
 import SwiftSyntax
 import Testing
@@ -120,9 +122,12 @@ extension ForEachAndBodyTests {
         }
         """
 
-        let issues = analyzeSource(source)
-
-        // Should detect both ForEach without ID and sorted in body
+        // Two rules, each with a visitor of its own.
+        let issues = PatternRegistryFactory.createConfiguredSystem().detector.detectPatterns(
+            in: source, filePath: "TestView.swift",
+            ruleIdentifiers: [.forEachWithoutID, .expensiveOperationInViewBody]
+        )
+        #expect(Set(issues.map(\.ruleName)) == [.forEachWithoutID, .expensiveOperationInViewBody])
         #expect(issues.count == 2)
     }
 

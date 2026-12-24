@@ -10,7 +10,7 @@
 A custom `ViewModifier`'s `body(content:)` method is called on every view update. Expensive collection operations like `sorted()`, `filter()`, `map()`, `reduce()`, `flatMap()`, or `compactMap()` inside that method execute repeatedly and can degrade scroll and animation performance.
 
 ### Discussion
-`CustomModifierPerformanceVisitor` identifies structs conforming to `ViewModifier`, then inspects their `body(content:)` method for calls to known expensive operations. The same set of operations flagged by `PerformanceVisitor` in view bodies applies here: `sorted`, `filter`, `map`, `reduce`, `flatMap`, and `compactMap`.
+`CustomModifierPerformanceVisitor` identifies structs conforming to `ViewModifier`, then inspects their `body(content:)` method for calls to known expensive operations. The operations are those that [Expensive Operation in View Body](expensive-operation-in-view-body.md) reports in view bodies, but without its exceptions, such as lazy chains: `sorted`, `filter`, `map`, `reduce`, `flatMap`, and `compactMap`.
 
 Operations in helper methods or computed properties on the modifier struct are not flagged because they can be lazily evaluated or cached. The rule specifically targets work done inside the body method itself.
 

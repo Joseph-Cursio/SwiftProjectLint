@@ -9,15 +9,6 @@ class Performance: BasePatternRegistrar {
     /// The performance patterns registered as one table; leaf rules register below.
     private static let categoryPatterns: [SyntaxPattern] = [
         SyntaxPattern(
-            name: .expensiveOperationInViewBody,
-            visitor: PerformanceVisitor.self,
-            severity: .warning,
-            category: .performance,
-            messageTemplate: "Expensive operation detected in view body: {operation}",
-            suggestion: "Move expensive operations outside the view body or use lazy loading",
-            description: "Detects expensive operations that should not be performed in view bodies"
-        ),
-        SyntaxPattern(
             name: .forEachWithoutID,
             visitor: PerformanceVisitor.self,
             severity: .warning,
@@ -84,6 +75,7 @@ class Performance: BasePatternRegistrar {
         registry.register(registrars: [
             ViewBuilderComplexity(),
             CustomModifierPerformance(),
+            ExpensiveOperationInViewBody(),
             FormatterInViewBody(),
             AnyViewUsage(),
             GeometryReaderOveruse(),

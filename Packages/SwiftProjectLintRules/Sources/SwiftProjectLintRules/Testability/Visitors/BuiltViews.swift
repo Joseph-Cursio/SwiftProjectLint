@@ -133,7 +133,7 @@ enum BuiltViews {
         "action", "onIncrement", "onDecrement", "onEditingChanged", "onCommit", "perform"
     ]
 
-    private static func isAction(_ closure: ClosureExprSyntax) -> Bool {
+    static func isAction(_ closure: ClosureExprSyntax) -> Bool {
         if let label = closure.parent?.as(LabeledExprSyntax.self)?.label?.text, actionLabels.contains(label) {
             return true
         }
@@ -149,7 +149,7 @@ enum BuiltViews {
     }
 
     /// `onAppear`, `onTapGesture`, `onChange`: `on` followed by a capital.
-    private static func isActionModifier(_ name: String) -> Bool {
+    static func isActionModifier(_ name: String) -> Bool {
         name.hasPrefix("on") && name.dropFirst(2).first?.isUppercase == true
     }
 }
