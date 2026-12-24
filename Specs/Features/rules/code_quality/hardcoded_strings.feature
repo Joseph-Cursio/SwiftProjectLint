@@ -17,6 +17,8 @@ Feature: Hardcoded Strings
                     Text("Please try again later")
                 }
                 .navigationTitle("My Dashboard")
+                TextField("Your name", text: $name)
+                Image("banner").accessibilityLabel("A mountain lake")
             }
         }
         """
@@ -28,6 +30,8 @@ Feature: Hardcoded Strings
         | 5    | info     |
         | 7    | info     |
         | 9    | info     |
+        | 10   | info     |
+        | 11   | info     |
 
   Rule: Other strings are not
 
@@ -55,8 +59,6 @@ Feature: Hardcoded Strings
       When the file is checked for "Hardcoded Strings"
       Then nothing is reported
 
-    # The keys are reported, and so is the comment.
-    @wip @issue:369
     Scenario: Text that is already localized
       Given the Swift file:
         """swift
@@ -64,6 +66,24 @@ Feature: Hardcoded Strings
             var body: some View {
                 Text(String(localized: "welcome_message"))
                 Text(NSLocalizedString("welcome_message", comment: "The first line"))
+                Text("welcome_message".localized)
+            }
+        }
+        """
+      When the file is checked for "Hardcoded Strings"
+      Then nothing is reported
+
+    Scenario: Strings inside a user-facing call that aren't its text
+      Given the Swift file:
+        """swift
+        struct ContentView: View {
+            var body: some View {
+                Section {
+                    Text(verbatim: "swift build")
+                    Text(status == "active" ? on : off)
+                    Image("banner").accessibilityIdentifier("banner_image")
+                    Button(title) { print("some log text") }
+                }
             }
         }
         """
