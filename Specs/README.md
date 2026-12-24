@@ -2,7 +2,7 @@
 
 What SwiftProjectLint does, written as Gherkin scenarios that run as tests, so the documentation can't quietly become wrong. Each scenario gives some Swift code, a configuration file or a command, and says exactly what the linter makes of it.
 
-**Status: executed by `swift test`.** Every scenario is a test case of the `SwiftProjectLintSpecs` target, and CI's Build & test job runs them with the unit tests. A file that doesn't parse fails the run, naming its file and line, rather than being left out.
+**Status: executed by `swift test`.** Every scenario is a test case of the `SwiftProjectLintSpecs` target, and `Scripts/check.sh` runs them with the unit tests. A file that doesn't parse fails the run, naming its file and line, rather than being left out.
 
 **When you change a behaviour a feature describes,** change its scenario in the same commit. A scenario for a known bug or an open question is tagged `@wip` or `@undecided` and names its GitHub issue.
 

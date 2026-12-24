@@ -141,6 +141,9 @@ swift build
 # Run all tests
 swift test
 
+# Everything to pass before a push: build, tests, self-lint, doc drift
+Scripts/check.sh
+
 # Run a specific test suite
 swift test --filter CoreTests.ArchitectureFatViewTests
 
