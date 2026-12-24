@@ -39,7 +39,7 @@ class CodeQuality: BasePatternRegistrar {
                 messageTemplate: "Consider localizing hardcoded text in user-facing view",
                 suggestion: "Use NSLocalizedString or String(localized:) for user-facing text",
                 description: "Detects hardcoded strings in SwiftUI views that should be localized. "
-                    + "Skips URLs, SF Symbol names, and systemImage/systemName arguments."
+                    + "Skips localized and verbatim text, URLs, and SF Symbol names."
             ),
             SyntaxPattern(
                 name: .missingDocumentation,
