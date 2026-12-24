@@ -5,8 +5,6 @@ Feature: Preconcurrency Conformance
 
   Rule: On the project's own type it is reported, as a warning
 
-    # The page's examples put the attribute before `extension`. The rule reports that, but the compiler rejects it.
-    @wip @issue:367
     Scenario: A conformance of the project's own type
       Given the Swift file:
         """swift
@@ -18,20 +16,30 @@ Feature: Preconcurrency Conformance
         extension ViewModel: @preconcurrency Store {
             func load() {}
         }
+
+        @MainActor
+        final class Cache: @preconcurrency Store {
+            func load() {}
+        }
         """
       When the file is checked for "Preconcurrency Conformance"
       Then these issues are reported:
         | line | severity |
         | 6    | warning  |
+        | 11   | warning  |
 
   Rule: Elsewhere it is not
 
-    Scenario: An import, and a type from another module
+    Scenario: An import, a type from another module, and an isolated conformance
       Given the Swift file:
         """swift
         @preconcurrency import SomeLegacySDK
 
         extension ExternalLibraryType: @preconcurrency MyProtocol {}
+
+        // The conformance is on the main actor, which the compiler checks.
+        @MainActor
+        final class ViewModel: @MainActor MyProtocol {}
         """
       When the file is checked for "Preconcurrency Conformance"
       Then nothing is reported
