@@ -370,7 +370,7 @@ Suppress violations directly in source using structured comments.
 |-----------|-------|
 | `disable` | From this line to the next matching `enable`, or end of file |
 | `enable` | Closes a `disable` region opened earlier in the same file |
-| `disable:next` | The single line immediately following the comment |
+| `disable:next` | The next line of code after the comment. Blank lines and lines that start with `//`, doc comments included, are skipped |
 | `disable:this` | The line containing the comment |
 
 ### Rule Name Format

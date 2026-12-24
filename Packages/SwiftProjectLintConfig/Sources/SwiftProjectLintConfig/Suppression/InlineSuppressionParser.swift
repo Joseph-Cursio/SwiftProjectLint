@@ -8,7 +8,7 @@ public struct SuppressionDirective: Sendable {
         case disable
         /// Re-enables rule(s) that were previously disabled.
         case enable
-        /// Disables rule(s) for the next line only.
+        /// Disables rule(s) for the next line of code only. Blank and `//` lines are skipped.
         case disableNext
         /// Disables rule(s) for this line only.
         case disableThis
