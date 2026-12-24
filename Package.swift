@@ -84,7 +84,9 @@ let package = Package(
         .package(
             url: "https://github.com/Joseph-Cursio/SwiftEffectInference.git",
             revision: "ba3624d754c3c9150c946f66468c2c356be3e7e0"
-        )
+        ),
+        // Runs the Gherkin features in Specs/ as Swift Testing tests. Test-only.
+        .package(url: "https://github.com/Joseph-Cursio/SwiftGherkin.git", from: "0.1.0")
     ],
     targets: [
         .target(
@@ -176,6 +178,23 @@ let package = Package(
                 "SwiftProjectLintVisitors",
             ],
             path: "Tests/AppTests",
+            swiftSettings: engineSwiftSettings
+        ),
+        // The living documentation in Specs/: the step definitions that run Specs/Features against the
+        // packages and the CLI. See Specs/README.md.
+        .testTarget(
+            name: "SwiftProjectLintSpecs",
+            dependencies: [
+                "CLI",
+                "SwiftProjectLintConfig",
+                "SwiftProjectLintEngine",
+                "SwiftProjectLintModels",
+                .product(name: "SwiftParser", package: "swift-syntax"),
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
+                .product(name: "Gherkin", package: "SwiftGherkin"),
+                .product(name: "GherkinTesting", package: "SwiftGherkin"),
+            ],
+            path: "Specs/SwiftProjectLintSpecs",
             swiftSettings: engineSwiftSettings
         )
         // UI tests are configured in Xcode project and should be run through Xcode

@@ -6,6 +6,7 @@ included:
   - Sources
   - Tests
   - Packages
+  - Specs
   - SwiftProjectLintTests
 
 excluded:

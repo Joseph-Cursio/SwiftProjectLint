@@ -169,7 +169,7 @@ let b = result!
 |-----------|--------|
 | `// swiftprojectlint:disable rule-name` | Suppress from this line forward |
 | `// swiftprojectlint:enable rule-name` | Re-enable a suppressed rule |
-| `// swiftprojectlint:disable:next rule-name` | Suppress the next line only |
+| `// swiftprojectlint:disable:next rule-name` | Suppress the next line of code only (blank and `//` lines are skipped) |
 | `// swiftprojectlint:disable:this rule-name` | Suppress this line only |
 
 Rule keys are the doc file name under `Docs/rules/` — the lowercased display name with

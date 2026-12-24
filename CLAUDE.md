@@ -66,6 +66,9 @@ swift run CLI /path/to/project --categories stateManagement performance --thresh
 
 # Run CLI tests
 swift test --filter CLITests
+
+# Run the living documentation: the Gherkin features in Specs/
+swift test --filter '^SwiftProjectLintSpecs\.'
 ```
 
 **Note on UI Testing:**
@@ -201,6 +204,7 @@ struct MyViewTests {
 - **After adding a `RuleIdentifier` case, run `swift package clean`.** A new case shifts the ordinal of every case after it, and SPM's incremental build can leave dependent modules resolving the old positions. Appending to the end of a *category block* does not avoid this: every block is followed by later categories and the `fileParsingError` / `unknown` sentinels, so any new rule is a mid-enum insertion. (This file used to say appending needed no clean; the first two rules added that way both hit the stale build.) The pre-commit hook cleans before testing, so a commit is safe either way; the clean matters for the `swift test` you run while working. The tell that you needed one is rule-identity assertions failing in modules you never touched: e.g. `DemoIssueGeneratorTests` reporting rules that its static dictionary literal does not name. A literal cannot emit a value it doesn't name, so that symptom is always a stale build, never a logic bug; don't debug the failing tests
 - Registrar style: a rule with its own **single-purpose visitor** gets its own leaf registrar — a `struct` conforming to `PatternRegistrarProtocol` that supplies one `var pattern` — wired in via the category registrar's `register(registrars:)` list. Rules that **share a multi-purpose category visitor** (e.g. `PerformanceVisitor`, `AccessibilityVisitor`, `UIVisitor`, `NamingConventionVisitor`) stay inline in that category's `register(patterns:)` array, since one visitor emits several rule names. (Both styles are functionally identical; a few single-purpose rules predate this convention and remain inline — that's fine, not a bug.)
 - Tests are organized to mirror the source structure under `Tests/CoreTests/`
+- `Specs/Features/` states behaviour as Gherkin scenarios that run as tests (`Specs/README.md`). Changing a behaviour a feature describes means changing its scenario in the same commit. A `@wip` (known bug) or `@undecided` (open question) scenario needs an `@issue:<number>` tag, and a test fails without it; a new step phrase also goes in `Specs/STEPS.md`
 - UI tests use Swift Testing framework (`@Test`, `#expect`) with ViewInspector
 - In `#expect`, avoid leading `!` — use `== false` instead: `#expect(x.isEmpty == false)` not `#expect(!x.isEmpty)`. The `!` form produces noisy failure output (`!((x → []).isEmpty → true → true)`); the `== false` form gives clean diagnostics (`(x.isEmpty → true) == false`)
 

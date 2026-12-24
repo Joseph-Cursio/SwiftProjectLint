@@ -93,6 +93,7 @@ SwiftProjectLint/
 │   ├── CoreTests/         # Lint rule unit tests
 │   ├── AppTests/          # SwiftUI view tests (ViewInspector)
 │   └── CLITests/          # CLI integration tests
+├── Specs/                 # Living documentation: Gherkin features, run by swift test
 └── Docs/
     ├── architecture.md    # Architecture deep-dive
     ├── reference.md       # CLI and configuration reference
@@ -230,10 +231,12 @@ let b = result!
 - [swift-syntax](https://github.com/apple/swift-syntax) `603.0.2` — AST parsing
 - [swift-argument-parser](https://github.com/apple/swift-argument-parser) `1.3.0+` — CLI
 - [ViewInspector](https://github.com/nalexn/ViewInspector) `0.9.5+` — SwiftUI view testing
+- [SwiftGherkin](https://github.com/Joseph-Cursio/SwiftGherkin) `0.1.0+` — runs the feature files in `Specs/` (tests only)
 - [Yams](https://github.com/jpsim/Yams) `5.0.0+` — YAML config parsing
 
 ## Documentation
 
+- [Specs/](Specs/README.md) — What the linter does, as Gherkin scenarios that run as tests
 - [Docs/rules/RULES.md](Docs/rules/RULES.md) — Full rule reference
 - [Docs/user/user-guide.md](Docs/user/user-guide.md) — User guide
 - [Docs/architecture.md](Docs/architecture.md) — Architecture deep-dive
