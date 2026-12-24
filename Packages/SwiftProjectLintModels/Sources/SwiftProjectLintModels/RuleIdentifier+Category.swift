@@ -22,8 +22,7 @@ public extension RuleIdentifier {
 
             // Performance Rules
         case .anyViewUsage, .expensiveOperationInViewBody, .forEachWithoutID, .largeViewBody,
-             .largeViewHelper, .forEachSelfID, .volatileViewID, .unnecessaryViewUpdate,
-             .viewBuilderComplexity,
+             .largeViewHelper, .forEachSelfID, .volatileViewID, .viewBuilderComplexity,
              .customModifierPerformance, .formatterInViewBody,
              .geometryReaderOveruse, .unboundedTaskGroup,
              .onReceiveWithoutDebounce, .blockingIOOnMainActor:

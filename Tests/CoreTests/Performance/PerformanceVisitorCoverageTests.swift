@@ -8,7 +8,6 @@ import Testing
 /// Coverage tests for uncovered paths in PerformanceVisitor.swift:
 /// - body computed property with getter accessing large view body (line 56, 61-73)
 /// - helper method/property size check (lines 89-91)
-/// - MemberAccessExprSyntax tracking in body (line 148)
 /// - CodeBlockSyntax / CodeBlockItemListSyntax counting (lines 160-163)
 /// - visitPost large body detection for VariableDeclSyntax (lines 180-188)
 /// - visitPost large body detection for FunctionDeclSyntax (lines 194-203)
@@ -167,24 +166,5 @@ struct PerformanceVisitorCoverageTests {
         }
         // The getter block path should detect large view body
         #expect(largeBodyIssues.count == 1)
-    }
-
-    // MARK: - MemberAccessExprSyntax tracking in view body (line 148)
-
-    @Test("tracks self.stateVar member access in view body")
-    func tracksSelfMemberAccessInBody() {
-        let source = """
-        struct TrackingView: View {
-            @State private var label: String = "Hello"
-            var body: some View {
-                Text(self.label)
-            }
-        }
-        """
-
-        let visitor = makeVisitor(source: source)
-        let labelInfo = visitor.stateVariables["label"]
-        // self.label access should be tracked as used in view body
-        #expect(labelInfo?.isUsedInViewBody == true)
     }
 }

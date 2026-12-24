@@ -3,7 +3,7 @@ import SwiftProjectLintModels
 import SwiftProjectLintVisitors
 import SwiftSyntax
 
-// Helpers are now in: PerformanceDetectionHelpers.swift, PerformanceStateVariableTracking.swift, SwiftUIViewUtils.swift
+// Helpers are in PerformanceVisitor+DetectionHelpers.swift.
 
 // MARK: - Performance Visitor
 
@@ -11,7 +11,6 @@ import SwiftSyntax
 ///
 /// - ForEach without proper ID
 /// - Large view bodies
-/// - Unnecessary view updates
 class PerformanceVisitor: BasePatternVisitor {
     private var currentViewName: String = ""
     var currentFilePath: String = ""
@@ -52,9 +51,6 @@ class PerformanceVisitor: BasePatternVisitor {
     private static let largeViewBodyStatementThreshold = 25
     private var isInViewStruct: Bool = false
 
-    // For tracking unnecessary view updates
-    var stateVariables: [String: PerformanceStateVariableInfo] = [:]
-
     required init(pattern: SyntaxPattern, viewMode: SyntaxTreeViewMode = .sourceAccurate) {
         super.init(pattern: pattern, viewMode: viewMode)
     }
@@ -70,15 +66,11 @@ class PerformanceVisitor: BasePatternVisitor {
         if isSwiftUIView(node) {
             currentViewName = node.name.text
             isInViewStruct = true
-            stateVariables.removeAll() // Reset for new view
         }
         return .visitChildren
     }
 
     override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
-        // Track state variable declarations
-        trackStateVariableDeclaration(node)
-
         for binding in node.bindings {
             if let pattern = binding.pattern.as(IdentifierPatternSyntax.self) {
                 let propertyName = pattern.identifier.text
@@ -140,24 +132,10 @@ class PerformanceVisitor: BasePatternVisitor {
         return .visitChildren
     }
 
-    override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
-        if isInViewBody {
-            // Track state variable usage in view body
-            trackStateVariableUsage(node)
-        }
-        return .visitChildren
-    }
-
     /// Counts the statements in the view body. Every closure, `case` and `{ … }` block has one such list,
     /// so counting the block as well would count its statements twice.
     override func visit(_ node: CodeBlockItemListSyntax) -> SyntaxVisitorContinueKind {
         openBody?.statementCount += node.count
-        return .visitChildren
-    }
-
-    override func visit(_ node: AssignmentExprSyntax) -> SyntaxVisitorContinueKind {
-        // Track state variable assignments
-        trackStateVariableAssignment(node)
         return .visitChildren
     }
 
@@ -195,9 +173,6 @@ class PerformanceVisitor: BasePatternVisitor {
     }
 
     override func visitPost(_ node: StructDeclSyntax) {
-        // After visiting the entire struct, check for unnecessary updates
-        checkForUnnecessaryUpdates()
-
         if isSwiftUIView(node) {
             isInViewStruct = false
         }

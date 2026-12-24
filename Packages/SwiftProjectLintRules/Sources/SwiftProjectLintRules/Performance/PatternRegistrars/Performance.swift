@@ -59,15 +59,6 @@ class Performance: BasePatternRegistrar {
             description: "Detects `.id(token)` on a view where the token is reassigned, "
                 + "forcing SwiftUI to discard and rebuild the subtree"
         ),
-        SyntaxPattern(
-            name: .unnecessaryViewUpdate,
-            visitor: PerformanceVisitor.self,
-            severity: .info,
-            category: .performance,
-            messageTemplate: "Unnecessary view update detected for '{variableName}'",
-            suggestion: "Consider using @State only when UI changes are needed",
-            description: "Detects state variables that trigger unnecessary view updates"
-        ),
     ]
 
     override func registerPatterns() {

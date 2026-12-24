@@ -20,8 +20,6 @@ A `private` or `fileprivate` `@State` whose name appears nowhere else in its fil
 
 The issue is reported on the first line of the declaration, where its attribute is.
 
-Related: [Unnecessary View Update](unnecessary-view-update.md) reports a `@State` that is written through `self.` but never read through `self.` in the body. This rule reports one that is never named at all.
-
 ### Non-Violating Examples
 ```swift
 struct CounterView: View {

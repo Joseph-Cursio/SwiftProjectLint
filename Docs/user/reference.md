@@ -451,7 +451,7 @@ Inline suppression applies to the line an issue is reported on, cross-file issue
 
 ## Rule Reference
 
-See [Docs/rules/RULES.md](../rules/RULES.md) for the complete list of 160 rules organized by category, with links to per-rule documentation.
+See [Docs/rules/RULES.md](../rules/RULES.md) for the complete list of rules organized by category, with links to per-rule documentation.
 
 Each rule doc includes:
 - Display name and identifier
