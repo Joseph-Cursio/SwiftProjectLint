@@ -24,7 +24,8 @@ It fires for stored property initializers, local variable declarations, and clos
 | Not reported | Because |
 | --- | --- |
 | A SwiftUI property wrapper — `@StateObject var vm = VM()` | That is the correct pattern for an owned view model. |
-| Anything in `#Preview` or `#if DEBUG` | Building a concrete object graph to look at is what a preview is *for*. |
+| Anything in `#Preview` | Building a concrete object graph to look at is what a preview is *for*. |
+| Anything that only a debug build compiles: under `#if DEBUG`, or the `#else` of `#if !DEBUG` | It is scaffolding that never ships. The `#else` of `#if DEBUG` does ship, and so may `#if DEBUG \|\| BETA`, so both are reported. |
 | A callee that does not name a type — `Strategist.composedGenerator(…)` | A `static func` is not a construction; there is no type to inject. |
 | A `private` or `fileprivate` type | Unreachable outside its file, so nothing could supply a substitute. Taking the advice means *widening* the access level in order to hide the type. |
 | A test double — `MockGenerator(…)`, `StubClient(…)` | A double is already the substitute an injection would supply. |

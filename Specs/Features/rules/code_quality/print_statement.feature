@@ -22,9 +22,7 @@ Feature: Print Statement
         | 3    | warning  |
         | 6    | warning  |
 
-    # Everything between #if DEBUG and #endif is left alone, though a release build compiles the #else.
-    @wip @issue:359
-    Scenario: The #else of an #if DEBUG
+    Scenario: The #else of an #if DEBUG, which a release build compiles
       Given the Swift file:
         """swift
         #if DEBUG

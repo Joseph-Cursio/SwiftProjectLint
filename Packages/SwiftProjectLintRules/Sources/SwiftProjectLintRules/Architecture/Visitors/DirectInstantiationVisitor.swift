@@ -12,10 +12,8 @@ class DirectInstantiationVisitor: BasePatternVisitor, PackagePurityConsumer {
     var currentFilePath: String = ""
     private var insideFunctionOrClosure = 0
 
-    /// Depth inside a `#Preview` macro or an `#if DEBUG` block. A counter rather than a
-    /// flag because the two nest — a `#Preview` inside `#if DEBUG` is the ordinary
-    /// spelling — and a flag would be cleared by whichever closed first.
-    private var insidePreviewOrDebug = 0
+    /// Depth inside a `#Preview` macro.
+    private var insidePreview = 0
 
     /// Depth inside a SwiftUI `View`. See `isObservableViewState`.
     private var insideSwiftUIView = 0
@@ -170,11 +168,11 @@ class DirectInstantiationVisitor: BasePatternVisitor, PackagePurityConsumer {
         // exactly one per program, everything else is reached from it, and it has nowhere
         // further out to push a construction.
         //
-        // `#Preview` and `#if DEBUG` are composition contexts for a different reason: the
-        // whole point of a preview is to build a concrete object graph to look at, and a debug
-        // block is scaffolding that never ships. Injecting a dependency there would mean
+        // `#Preview` and debug-only code are composition contexts for a different reason: the
+        // whole point of a preview is to build a concrete object graph to look at, and debug-only
+        // code is scaffolding that never ships. Injecting a dependency there would mean
         // routing it in from somewhere, which is what the preview exists to avoid.
-        guard insideEntryPoint == 0, insidePreviewOrDebug == 0 else { return .visitChildren }
+        guard insideEntryPoint == 0, insidePreview == 0, !node.isInDebugOnlyCode else { return .visitChildren }
 
         // Inside a function or closure: local variable — no wrapper check needed
         // Outside (stored property): skip if it has a property wrapper
@@ -340,15 +338,15 @@ class DirectInstantiationVisitor: BasePatternVisitor, PackagePurityConsumer {
         insideFunctionOrClosure -= 1
     }
 
-    // MARK: - Preview / debug context tracking
+    // MARK: - Preview context tracking
 
     override func visit(_ node: MacroExpansionDeclSyntax) -> SyntaxVisitorContinueKind {
-        if node.macroName.text == "Preview" { insidePreviewOrDebug += 1 }
+        if node.macroName.text == "Preview" { insidePreview += 1 }
         return .visitChildren
     }
 
     override func visitPost(_ node: MacroExpansionDeclSyntax) {
-        if node.macroName.text == "Preview" { insidePreviewOrDebug -= 1 }
+        if node.macroName.text == "Preview" { insidePreview -= 1 }
     }
 
     // `#Preview { }` parses as a *declaration* among other declarations and as an
@@ -356,31 +354,11 @@ class DirectInstantiationVisitor: BasePatternVisitor, PackagePurityConsumer {
     // tracked. Handling only the declaration form left a file containing nothing but a
     // preview still reporting — which is exactly the file a preview tends to live in.
     override func visit(_ node: MacroExpansionExprSyntax) -> SyntaxVisitorContinueKind {
-        if node.macroName.text == "Preview" { insidePreviewOrDebug += 1 }
+        if node.macroName.text == "Preview" { insidePreview += 1 }
         return .visitChildren
     }
 
     override func visitPost(_ node: MacroExpansionExprSyntax) {
-        if node.macroName.text == "Preview" { insidePreviewOrDebug -= 1 }
-    }
-
-    override func visit(_ node: IfConfigDeclSyntax) -> SyntaxVisitorContinueKind {
-        if Self.isDebugBlock(node) { insidePreviewOrDebug += 1 }
-        return .visitChildren
-    }
-
-    override func visitPost(_ node: IfConfigDeclSyntax) {
-        if Self.isDebugBlock(node) { insidePreviewOrDebug -= 1 }
-    }
-
-    /// Whether any clause of an `#if` names `DEBUG`.
-    ///
-    /// Read off the condition's source text rather than parsed as an expression: the
-    /// condition grammar admits `&&`, `!`, and nested parentheses, and this only has to
-    /// answer whether the block is debug-only scaffolding. The same predicate must be used
-    /// by `visit` and `visitPost` or the counter unbalances, which is why it is one
-    /// function rather than the condition written twice.
-    static func isDebugBlock(_ node: IfConfigDeclSyntax) -> Bool {
-        node.clauses.contains { $0.condition?.description.contains("DEBUG") == true }
+        if node.macroName.text == "Preview" { insidePreview -= 1 }
     }
 }

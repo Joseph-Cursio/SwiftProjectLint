@@ -14,7 +14,6 @@ import SwiftSyntax
 /// - Unsafe URL construction with string interpolation or concatenation
 class SecurityVisitor: BasePatternVisitor {
     private var currentFilePath: String = ""
-    private var insideIfDebug = false
 
     // MARK: - Secret detection config
 
@@ -67,26 +66,10 @@ class SecurityVisitor: BasePatternVisitor {
         self.currentFilePath = filePath
     }
 
-    // MARK: - Track #if DEBUG
-
-    override func visit(_ node: IfConfigDeclSyntax) -> SyntaxVisitorContinueKind {
-        for clause in node.clauses {
-            if let condition = clause.condition,
-               condition.trimmedDescription == "DEBUG" {
-                insideIfDebug = true
-            }
-        }
-        return .visitChildren
-    }
-
-    override func visitPost(_ _: IfConfigDeclSyntax) {
-        insideIfDebug = false
-    }
-
     // MARK: - Variable declarations
 
     override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard insideIfDebug == false else { return .visitChildren }
+        guard node.isInDebugOnlyCode == false else { return .visitChildren }
         for binding in node.bindings {
             analyzeStringBinding(binding, in: node)
         }
