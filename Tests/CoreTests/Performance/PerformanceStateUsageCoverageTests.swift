@@ -5,10 +5,9 @@ import SwiftProjectLintVisitors
 import SwiftSyntax
 import Testing
 
-/// Coverage tests for trackStateVariableUsage, trackStateVariableDeclaration edge cases,
-/// and detectForEachWithoutID/detectForEachSelfID in PerformanceDetectionHelpers.swift.
-@Suite("PerfUsageAndForEachCoverageTests")
-struct PerfUsageAndForEachCoverageTests {
+/// Coverage tests for trackStateVariableUsage and trackStateVariableDeclaration edge cases.
+@Suite("PerformanceStateUsageCoverageTests")
+struct PerformanceStateUsageCoverageTests {
 
     // MARK: - Helpers
 
@@ -165,111 +164,5 @@ struct PerfUsageAndForEachCoverageTests {
             $0.message.contains("updated unnecessarily")
         }
         #expect(unnecessaryIssues.isEmpty)
-    }
-
-    // MARK: - detectForEachWithoutID coverage
-
-    @Test("detectForEachWithoutID skips non-self member access")
-    func forEachDetectionSkipsNonSelfAccess() {
-        let source = """
-        struct TestView: View {
-            var body: some View {
-                Text("hello")
-                    .frame(alignment: .leading)
-            }
-        }
-        """
-
-        let visitor = makeVisitor(source: source)
-        let forEachIssues = visitor.detectedIssues.filter {
-            $0.message.contains("Using .self as id in ForEach")
-        }
-        #expect(forEachIssues.isEmpty)
-    }
-
-    @Test("detectForEachSelfID detects backslash-self in nested ForEach")
-    func detectsSelfIDInNestedForEach() {
-        let source = """
-        struct TestView: View {
-            var items = [[1, 2], [3, 4]]
-            var body: some View {
-                ForEach(items, id: \\.self) { row in
-                    ForEach(row, id: \\.self) { item in
-                        Text("\\(item)")
-                    }
-                }
-            }
-        }
-        """
-
-        let visitor = makeVisitor(source: source)
-        let selfIDIssues = visitor.detectedIssues.filter {
-            $0.message.contains("\\.self") && $0.message.contains("ForEach")
-        }
-        #expect(selfIDIssues.count == 2)
-    }
-
-    @Test("detectForEachSelfID detects hashValue as unsafe ID keypath")
-    func detectsHashValueAsUnsafeID() {
-        let source = """
-        struct TestView: View {
-            var items: [Item] = []
-            var body: some View {
-                ForEach(items, id: \\.hashValue) { item in
-                    Text(item.name)
-                }
-            }
-        }
-        """
-
-        let visitor = makeVisitor(source: source)
-        let hashValueIssues = visitor.detectedIssues.filter {
-            $0.message.contains("hashValue")
-        }
-        #expect(hashValueIssues.count == 1)
-    }
-
-    @Test("detectForEachSelfID does not flag ForEach with proper id keypath")
-    func noFalsePositiveForProperKeypath() {
-        let source = """
-        struct TestView: View {
-            struct Item: Identifiable {
-                let identifier: UUID
-                let name: String
-            }
-            var items: [Item] = []
-            var body: some View {
-                ForEach(items, id: \\.identifier) { item in
-                    Text(item.name)
-                }
-            }
-        }
-        """
-
-        let visitor = makeVisitor(source: source)
-        let selfIDIssues = visitor.detectedIssues.filter {
-            $0.message.contains("\\.self") && $0.message.contains("ForEach")
-        }
-        #expect(selfIDIssues.isEmpty)
-    }
-
-    @Test("detectForEachSelfID does not flag non-ForEach function calls")
-    func noFalsePositiveForListWithSelfID() {
-        let source = """
-        struct TestView: View {
-            var items = [1, 2, 3]
-            var body: some View {
-                List(items, id: \\.self) { item in
-                    Text("\\(item)")
-                }
-            }
-        }
-        """
-
-        let visitor = makeVisitor(source: source)
-        let forEachSelfIssues = visitor.detectedIssues.filter {
-            $0.message.contains("ForEach") && $0.message.contains("\\.self")
-        }
-        #expect(forEachSelfIssues.isEmpty)
     }
 }
