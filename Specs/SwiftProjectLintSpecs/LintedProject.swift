@@ -32,10 +32,10 @@ struct LintedProject {
         }
     }
 
-    /// The exit code of the command line tool, run with `arguments` in the folder that holds the project's.
-    func exitCode(ofRunWith arguments: [String]) async throws -> Int32 {
+    /// The command line tool, run with `arguments` in the folder that holds the project's.
+    func runTool(with arguments: [String]) async throws -> CommandLineTool.Run {
         try await withFolder { root in
-            try await CommandLineTool.exitCode(arguments: arguments, in: root.deletingLastPathComponent())
+            try await CommandLineTool.run(arguments: arguments, in: root.deletingLastPathComponent())
         }
     }
 

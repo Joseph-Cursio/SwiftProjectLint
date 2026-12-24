@@ -20,6 +20,19 @@ Feature: Choosing which rules run
       When the rules to run are worked out
       Then every rule that is on by default runs
 
+    # Each of these rules' pages says that it is opt-in. RULES.md and the reference don't, and the rules run.
+    @undecided @issue:361
+    Scenario: Rules that run by default though their own pages say they don't
+      When the rules to run are worked out
+      Then the rules that run include:
+        | GeometryReader Overuse       |
+        | Legacy Array Init            |
+        | Legacy Closure Syntax        |
+        | Nested Generic Complexity    |
+        | View Model Direct DB Access  |
+        | iOS 17 Observation Migration |
+        | onReceive Without Debounce   |
+
   Rule: disabled_rules turns off the rules it names
 
     Scenario: Two rules turned off

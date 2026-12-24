@@ -1,3 +1,4 @@
+import Foundation
 import Gherkin
 import SwiftProjectLintModels
 
@@ -15,7 +16,7 @@ extension LintSteps {
         .info: Sample(rule: .printStatement, code: "func show() { print(second) }\n"),
     ]
 
-    static func defineExitCodeSteps(in registry: inout StepRegistry<LintWorld>) throws {
+    static func defineToolSteps(in registry: inout StepRegistry<LintWorld>) throws {
         try registry.define("a project \(LintedProject.name) whose issues are {string}") { world, context in
             let severities = try severities(in: context.arguments[0].text)
             world.project = try project(withIssuesOf: severities)
@@ -23,13 +24,42 @@ extension LintSteps {
             let reported = try await world.project.lint().map(\.severity.rawValue)
             try expectSame(reported, as: severities.map(\.rawValue), what: "The issues in the project")
         }
+        try registry.define("the file {word} in \(LintedProject.name):") { world, context in
+            world.project.files[context.arguments[0].text] = try context.docString().content + "\n"
+        }
         try registry.define("{string} is run") { world, context in
             let words = context.arguments[0].text.split(separator: " ").map(String.init)
             try expect(words.first == CommandLineTool.name, "A command starts with \(CommandLineTool.name).")
-            world.exit(with: try await world.project.exitCode(ofRunWith: Array(words.dropFirst())))
+            world.finish(try await world.project.runTool(with: Array(words.dropFirst())))
         }
         try registry.define("the exit code is {int}") { world, context in
-            try expectEqual(String(world.requireExitCode()), context.arguments[0].text, what: "The exit code")
+            try expectEqual(
+                String(world.requireToolRun().exitCode),
+                context.arguments[0].text,
+                what: "The exit code"
+            )
+        }
+        try registry.define("the tool warns:") { world, context in
+            let expected = try context.dataTable().singleColumn().map { [$0] }
+            let actual = mistakes(in: try world.requireToolRun().standardError).map { [$0] }
+            try expectEqual(rows: actual, expected, what: "The mistakes the tool warns about")
+        }
+        try registry.define("the tool gives no warnings") { world, _ in
+            try expectEqual(world.requireToolRun().standardError, "", what: "What the tool wrote to standard error")
+        }
+    }
+
+    /// The lines of the tool's warnings that name a mistake, which are the indented ones. A path into the project
+    /// starts at its folder, as the one above that is temporary.
+    private static func mistakes(in standardError: String) -> [String] {
+        standardError.split(separator: "\n").filter { $0.hasPrefix("  ") }.map { line in
+            line.drop { $0 == " " }
+                .split(separator: " ", omittingEmptySubsequences: false)
+                .map { word in
+                    word.range(of: "/\(LintedProject.name)/").map { LintedProject.name + "/" + word[$0.upperBound...] }
+                        ?? String(word)
+                }
+                .joined(separator: " ")
         }
     }
 

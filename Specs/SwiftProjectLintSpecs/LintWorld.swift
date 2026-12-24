@@ -17,8 +17,8 @@ final class LintWorld {
     private(set) var issues: [LintIssue]?
     /// The rules a run would execute.
     private(set) var rulesToRun: Set<RuleIdentifier>?
-    /// What the command line tool exited with.
-    private(set) var exitCode: Int32?
+    /// What running the command line tool gave back.
+    private(set) var toolRun: CommandLineTool.Run?
 
     /// `Given the Swift file:`. Code that doesn't parse fails the step: the parser would repair it, and the rules would
     /// judge the repaired code, not the code the scenario shows.
@@ -42,8 +42,8 @@ final class LintWorld {
         rulesToRun = rules
     }
 
-    func exit(with code: Int32) {
-        exitCode = code
+    func finish(_ run: CommandLineTool.Run) {
+        toolRun = run
     }
 
     func requireSwiftFile() throws -> String {
@@ -62,8 +62,8 @@ final class LintWorld {
         try Self.require(rulesToRun, "The rules to run aren't worked out yet: a When step comes before this.")
     }
 
-    func requireExitCode() throws -> Int32 {
-        try Self.require(exitCode, "Nothing was run yet: a When step comes before this.")
+    func requireToolRun() throws -> CommandLineTool.Run {
+        try Self.require(toolRun, "Nothing was run yet: a When step comes before this.")
     }
 
     private static func require<Value>(_ value: Value?, _ message: String) throws -> Value {

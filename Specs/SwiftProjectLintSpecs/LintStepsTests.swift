@@ -15,7 +15,7 @@ struct LintStepsTests {
         let message: String
     }
 
-    @Test(arguments: suppression + projects + ruleSelection + exitCodes)
+    @Test(arguments: suppression + projects + ruleSelection + tool)
     func aFalseStepFails(_ example: Case) async throws {
         let source = "Feature: Steps\n\nScenario: \(example.testDescription)\n\(example.steps)\n"
         let document = try GherkinParser.parse(source, uri: "steps.feature")
@@ -35,12 +35,13 @@ struct LintStepsTests {
     /// The features show each phrase passing, so between them and the cases above every phrase is seen to do both.
     @Test
     func everyPhraseThatChecksHasACaseThatFails() throws {
-        let checked = (Self.suppression + Self.projects + Self.ruleSelection + Self.exitCodes).map(\.failingStep)
+        let checked = (Self.suppression + Self.projects + Self.ruleSelection + Self.tool).map(\.failingStep)
         let checks = [
             "the issues left are:", "no issues are left", "force tries are reported in these files:",
             "these issues are reported:", "nothing is reported", "every rule that is on by default runs",
             "every rule that is on by default runs, except:", "these rules run:", "no rules run",
-            "these rules don't run:", "the exit code is 0",
+            "these rules don't run:", "the rules that run include:", "the exit code is 0", "the tool warns:",
+            "the tool gives no warnings", "force tries are reported with these severities:",
         ]
         let unchecked = Set(checks).subtracting(checked)
         #expect(unchecked.isEmpty)

@@ -10,14 +10,26 @@ enum CommandLineTool {
         // Only its bundle is used, to find the folder the tests were built in.
     }
 
-    /// Runs the tool in `folder` and returns its exit code. Its output isn't kept.
-    static func exitCode(arguments: [String], in folder: URL) async throws -> Int32 {
+    /// What one run gave back. What it printed on standard output isn't kept.
+    struct Run {
+        let exitCode: Int32
+        /// What it wrote to standard error, where its warnings go.
+        let standardError: String
+    }
+
+    /// Runs the tool in `folder`.
+    static func run(arguments: [String], in folder: URL) async throws -> Run {
+        // A file rather than a pipe, which would stall a tool that wrote more than the pipe holds.
+        let errorFile = folder.appendingPathComponent("standard-error.txt")
+        try Data().write(to: errorFile)
+        let errorHandle = try FileHandle(forWritingTo: errorFile)
+        defer { errorHandle.closeFile() }
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments
         process.currentDirectoryURL = folder
         process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
+        process.standardError = errorHandle
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             process.terminationHandler = { _ in continuation.resume() }
             do {
@@ -29,7 +41,10 @@ enum CommandLineTool {
         }
         // A crash has a signal number where the exit code would be, and could pass for one.
         try expect(process.terminationReason == .exit, "The tool crashed, with signal \(process.terminationStatus).")
-        return process.terminationStatus
+        return Run(
+            exitCode: process.terminationStatus,
+            standardError: try String(contentsOf: errorFile, encoding: .utf8)
+        )
     }
 
     /// SwiftPM builds the tool beside the test bundle.

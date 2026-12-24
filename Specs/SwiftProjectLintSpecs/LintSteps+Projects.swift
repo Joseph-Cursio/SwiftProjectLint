@@ -32,6 +32,14 @@ extension LintSteps {
             let files = try world.requireIssues().filter { $0.ruleName == .forceTry }.map(\.filePath)
             try expectSame(files, as: context.dataTable().singleColumn(), what: "The files with a force try reported")
         }
+        try registry.define("force tries are reported with these severities:") { world, context in
+            let header = ["file", "severity"]
+            let actual = try world.requireIssues()
+                .filter { $0.ruleName == .forceTry }
+                .map { [$0.filePath, $0.severity.rawValue] }
+            let expected = try rows(of: context.dataTable(), header: header)
+            try expectEqual(rows: actual, expected, what: "The force tries reported", header: header)
+        }
         try registry.define("these issues are reported:") { world, context in
             let header = ["line", "severity"]
             let actual = try world.requireIssues().map { [String($0.lineNumber), $0.severity.rawValue] }

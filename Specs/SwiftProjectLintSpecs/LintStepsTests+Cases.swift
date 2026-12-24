@@ -23,6 +23,16 @@ extension LintStepsTests {
 
         """
 
+    private static let misspelledRule = """
+        Given a project MyApp whose issues are "none"
+        And the configuration file:
+          \"\"\"yaml
+          disabled_rules: ["force-try"]
+          \"\"\"
+        When "swiftprojectlint MyApp" is run
+
+        """
+
     private static func found(line: Int, rule: String = "Force Try") -> String {
         swiftFile + "And the issues found are:\n  | line | rule |\n  | \(line) | \(rule) |\n"
     }
@@ -88,6 +98,17 @@ extension LintStepsTests {
             message: "+ | Sources/App.swift   |"
         ),
         Case(
+            testDescription: "a force try with the wrong severity",
+            steps: oneFile + """
+                When the project is linted
+                Then force tries are reported with these severities:
+                  | file              | severity |
+                  | Sources/App.swift | info     |
+                """,
+            failingStep: "force tries are reported with these severities:",
+            message: "+ | Sources/App.swift | warning  |"
+        ),
+        Case(
             testDescription: "an issue with the wrong severity",
             steps: swiftFile + """
                 When the file is checked for "Force Try"
@@ -144,6 +165,12 @@ extension LintStepsTests {
             message: "The rules that run: the feature has 0 rows"
         ),
         Case(
+            testDescription: "a rule turned off among those said to run",
+            steps: forceTryTurnedOff + "Then the rules that run include:\n  | Magic Number |\n  | Force Try |",
+            failingStep: "the rules that run include:",
+            message: "Force Try doesn't run."
+        ),
+        Case(
             testDescription: "a rule that runs said not to",
             steps: forceTryTurnedOff + "Then these rules don't run:\n  | Force Try |\n  | Magic Number |",
             failingStep: "these rules don't run:",
@@ -157,7 +184,7 @@ extension LintStepsTests {
         ),
     ]
 
-    static let exitCodes: [Case] = [
+    static let tool: [Case] = [
         Case(
             testDescription: "the wrong exit code",
             steps: """
@@ -167,6 +194,21 @@ extension LintStepsTests {
                 """,
             failingStep: "the exit code is 0",
             message: "actual:   1"
+        ),
+        Case(
+            testDescription: "a warning that isn't given",
+            steps: misspelledRule + """
+                Then the tool warns:
+                  | enabled_only: ignored, because disabled_rules is also set. |
+                """,
+            failingStep: "the tool warns:",
+            message: "+ | disabled_rules: 'force-try' is not a rule, so it is ignored. Did you mean 'Force Try'?"
+        ),
+        Case(
+            testDescription: "no warnings when there is one",
+            steps: misspelledRule + "Then the tool gives no warnings",
+            failingStep: "the tool gives no warnings",
+            message: "'force-try' is not a rule"
         ),
         Case(
             testDescription: "a severity there isn't",

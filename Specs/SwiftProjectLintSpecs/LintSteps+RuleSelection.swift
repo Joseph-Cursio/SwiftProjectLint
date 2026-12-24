@@ -25,6 +25,12 @@ extension LintSteps {
             let expected = try rules(in: context).map(\.rawValue)
             try expectSame(world.requireRulesToRun().map(\.rawValue), as: expected, what: "The rules that run")
         }
+        try registry.define("the rules that run include:") { world, context in
+            let running = try world.requireRulesToRun()
+            for rule in try rules(in: context) {
+                try expect(running.contains(rule), "\(rule.rawValue) doesn't run.")
+            }
+        }
         try registry.define("no rules run") { world, _ in
             try expectSame(world.requireRulesToRun().map(\.rawValue), as: [], what: "The rules that run")
         }

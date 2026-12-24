@@ -8,7 +8,7 @@ enum LintSteps {
         try defineProjectSteps(in: &registry)
         try defineSuppressionSteps(in: &registry)
         try defineRuleSelectionSteps(in: &registry)
-        try defineExitCodeSteps(in: &registry)
+        try defineToolSteps(in: &registry)
         return registry
     }
 

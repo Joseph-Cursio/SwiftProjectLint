@@ -20,9 +20,13 @@ That runs the scenarios, and the tests of their steps. Each scenario's test case
 | --- | --- |
 | [Features/suppression/inline_suppression.feature](Features/suppression/inline_suppression.feature) | Which issues a `// swiftprojectlint:` comment hides |
 | [Features/configuration/excluded_paths.feature](Features/configuration/excluded_paths.feature) | Which files an `excluded_paths` pattern leaves out, at the top level and under a rule |
+| [Features/configuration/excluded_filenames.feature](Features/configuration/excluded_filenames.feature) | Which files an `excluded_filenames` entry leaves out |
+| [Features/configuration/skipped_files.feature](Features/configuration/skipped_files.feature) | Which files are never linted: build output, generated code and nested packages |
 | [Features/configuration/rule_selection.feature](Features/configuration/rule_selection.feature) | Which rules run for a given `disabled_rules`, `enabled_only` and `--categories` |
+| [Features/configuration/severity_overrides.feature](Features/configuration/severity_overrides.feature) | What a `severity` under `rules:` changes |
 | [Features/cli/exit_codes.feature](Features/cli/exit_codes.feature) | What the command line tool exits with |
-| [Features/rules/code_quality/force_try.feature](Features/rules/code_quality/force_try.feature) | The examples on Force Try's page. A model for the other rules' pages |
+| [Features/cli/warnings.feature](Features/cli/warnings.feature) | What it warns about in a configuration file or a suppression comment |
+| [Features/rules/](Features/rules) | The examples on a rule's page in `Docs/rules/`, one feature per rule, by category |
 | [STEPS.md](STEPS.md) | The step vocabulary: every phrase a feature may use, and what it does |
 | [SwiftProjectLintSpecs/](SwiftProjectLintSpecs) | The test target: the step definitions, their own tests, and the tests that run every feature |
 

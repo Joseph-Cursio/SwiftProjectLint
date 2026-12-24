@@ -16,7 +16,8 @@ Rules go by their display names (`Force Try`), as in a report and a configuratio
 | `Given the issues found are:` and a `line`, `rule` table | What the rules found in the Swift file, before its comments are applied. A line the file doesn't have fails. | A `LintIssue` for each row. |
 | `Given a project with a force try in each of these files:` and a one-column table | A project of those files, by path from its root, each with one `try!`. | Written when the project is linted. |
 | `Given the configuration file:` and a doc string | The project's `.swiftprojectlint.yml`. Without this step it has none. | Written when the project is used, and read by `LintConfigurationLoader.load(projectRoot:)`. |
-| `Given a project MyApp whose issues are {string}` | A folder `MyApp` with one issue of each severity listed, such as `"info, warning"`, or `"none"`. | A file for each, of a rule whose severity the configuration sets. The project is linted first, to check that it has those issues and no others. |
+| `Given the file {word} in MyApp:` and a doc string | One more file in the project, by path from its root. | Written when the project is used. |
+| `Given a project MyApp whose issues are {string}` | A folder `MyApp` with one issue of each severity listed, such as `"info, warning"`, or `"none"`. | A file for each, of a rule whose severity the configuration sets. The project is linted first, to check that it has those issues and no others. A later `the configuration file:` replaces the one this writes. |
 
 ## When
 
@@ -36,14 +37,18 @@ Rules go by their display names (`Force Try`), as in a report and a configuratio
 | `Then the issues left are:` and a `line`, `rule` table | Every issue still reported, in the order they were found. | The filter's result. |
 | `Then no issues are left` | All of them are hidden. It fails if there were none to begin with. | The same. |
 | `Then force tries are reported in these files:` and a one-column table | Every file with its `try!` reported, in any order. | The Force Try issues' file paths. |
+| `Then force tries are reported with these severities:` and a `file`, `severity` table | Every file with its `try!` reported, and how severe the report says it is. | The Force Try issues, in the order of the report. |
 | `Then these issues are reported:` and a `line`, `severity` table | Every issue the checked rule reports, by line. | The run's issues. |
 | `Then nothing is reported` | The rule finds nothing. | The same. |
 | `Then these rules run:` and a one-column table | These and no others, in any order. | The resolved rules. |
 | `Then these rules don't run:` and a one-column table | None of these, whatever else does. | The same. |
+| `Then the rules that run include:` and a one-column table | All of these, whatever else does. | The same. |
 | `Then no rules run` | The run checks nothing. | The same. |
 | `Then every rule that is on by default runs` | Every rule but the opt-in ones, and no others. | The resolved rules against `RuleIdentifier.selectableRules` less `LintConfiguration.optInRules`. A failure lists only the difference. |
 | `Then every rule that is on by default runs, except:` and a one-column table | The same, less these. Naming a rule that isn't on by default fails. | The same. |
 | `Then the exit code is {int}` | What the command exited with. A crash fails, whatever its signal's number. | The process's `terminationStatus`. |
+| `Then the tool warns:` and a one-column table | Every line of its warnings that names a mistake, in order. The lines around them, which introduce or explain, aren't listed. | The indented lines of standard error, with a path into the project shortened to start at `MyApp/`. |
+| `Then the tool gives no warnings` | It writes nothing to standard error, warnings or anything else. | Standard error is empty. |
 
 ## Tags
 
