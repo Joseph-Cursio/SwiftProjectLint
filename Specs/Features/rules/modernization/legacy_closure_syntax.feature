@@ -34,12 +34,14 @@ Feature: Legacy Closure Syntax
       When the file is checked for "Legacy Closure Syntax"
       Then nothing is reported
 
-    # Without them the compiler can't always tell what [:] holds.
+    # The compiler can tell what [:] holds from one simple statement, but not from a loop.
     Scenario: Types that give an empty dictionary its type
       Given the Swift file:
         """swift
         let counts = words.reduce(into: [:]) { (result: inout [String: Int], word: String) in
-            result[word, default: 0] += 1
+            for letter in word {
+                result[String(letter), default: 0] += 1
+            }
         }
         """
       When the file is checked for "Legacy Closure Syntax"
@@ -50,7 +52,7 @@ Feature: Legacy Closure Syntax
       Given the Swift file:
         """swift
         let halves = [1, 2].map { (value: Double) in value / 2 }
-        let total = words.reduce(0) { (sum: Double, word: String) in sum + weight(of: word) }
+        let total = words.reduce(0) { (sum: Double, word: String) in sum + 1 }
         """
       When the file is checked for "Legacy Closure Syntax"
       Then nothing is reported

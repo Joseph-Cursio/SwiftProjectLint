@@ -122,7 +122,7 @@ struct LegacyClosureSyntaxVisitorTests {
 
     // MARK: - Types that the code needs
 
-    @Test("types that decide something aren't reported", arguments: [
+    @Test("types that can decide something aren't reported", arguments: [
         // The first value doesn't say its type
         "words.reduce(into: [:]) { (r: inout [String: Int], w: String) in r[w] = 1 }",
         "words.reduce([]) { (r: [String], w: String) in r + [w] }",
@@ -141,8 +141,25 @@ struct LegacyClosureSyntaxVisitorTests {
         "stride(from: 0, to: 10, by: 5).map { (x: CGFloat) in x / 2 }",
         "[Circle(), Square()].forEach { (shape: any Shape) in shape.draw() }",
         "let t: Transform = .map { (x: Int) in x }",
+        "zip([1, 2], ns).map { (x: Double, n: Int) in x / 2 }",
+        "Array(repeating: 1, count: 2).map { (x: Double) in x / 2 }",
+        "Array(stride(from: 0, to: 10, by: 5)).map { (x: CGFloat) in x / 2 }",
+        "([1, 2] + [3]).map { (x: Double) in x / 2 }",
+        "(isOn ? [1, 2] : [3]).map { (x: Double) in x / 2 }",
+        "[[1, 2], [3]][0].map { (x: Double) in x / 2 }",
+        "[1, 2].first?.map { (x: Double) in x / 2 }",
+        "(1...).prefix(3).map { (x: UInt8) in x / 2 }",
+        "words.reduce(10 * 2) { (r: Double, w: String) in r + 1 }",
+        // Substrings or slices of characters
+        #"line.split(separator: ",").map { (part: Substring) in part.count }"#,
+        // An earlier closure's result
+        "ns.map { n in let a = Double(n); return a }.map { (x: Double) in x / 2 }",
+        "ns.map { _ in 1 }.map { (x: Double) in x / 2 }",
         // The labels are the closure's own
         "pairs.map { (pair: (name: String, age: Int)) in pair.age }",
+        "pairs.map { (pair: (name: String, age: Int)?) in pair?.age }",
+        "pairs.map { (pair: (Int, (name: String, age: Int))) in pair.1.age }",
+        "models.map { (model: consuming Model) in model.reset() }",
     ])
     func neededTypes(_ source: String) {
         #expect(filteredIssues(source).isEmpty)
@@ -160,9 +177,23 @@ struct LegacyClosureSyntaxVisitorTests {
         "words.reduce(false) { (r: Bool, w: String) in r || w.isEmpty }",
         "let r: [String: Int] = words.reduce(into: [:]) { (r: inout [String: Int], w: String) in r[w] = 1 }",
         "let r: [String: Int] = try words.reduce(into: [:]) { (r: inout [String:Int], w: String) in try add(w, &r) }",
+        "words.reduce(-1) { (r: Int, w: String) in r + w.count }",
+        "func f() -> [String: Int] { words.reduce(into: [:]) { (r: inout [String: Int], w: String) in r[w] = 1 } }",
+        "func f() -> Double { print(1); return words.reduce(0) { (r: Double, w: String) in r + 1 } }",
+        "var v: [String: Int] { words.reduce(into: [:]) { (r: inout [String: Int], w: String) in r[w] = 1 } }",
         "[1, 2].map { (x: Int) in x + 1 }",
         "(0..<count).map { (i: Int) in i * 2 }",
         "users.map { (user: User) -> String? in user.name }",
+        "users.prefix(3).map { (user: User) in user.name }",
+        "(users ?? []).map { (user: User) in user.name }",
+        "users[0].tags.map { (tag: Tag) in tag.name }",
+        "Array(users).map { (user: User) in user.name }",
+        "Array(repeating: user, count: 3).map { (user: User) in user.name }",
+        "users.map { $0.score }.map { (score: Double) in score / 2 }",
+        "users.map { user -> Double in let s = user.score; return s }.map { (score: Double) in score / 2 }",
+        "counts.sorted { (a: (key: String, value: Int), b: (key: String, value: Int)) in a.value < b.value }",
+        "users.enumerated().map { (pair: (offset: Int, element: User)) in pair.offset }",
+        #"line.split(separator: ",").map(String.init).map { (part: String) in part.count }"#,
         "users.map({ (user: User) in user.name })",
         "users.first(where: { (user: User) in user.isAdmin })",
         "pairs.map { (pair: (String, Int)) in pair.1 }",
