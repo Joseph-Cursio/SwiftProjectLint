@@ -118,8 +118,8 @@ do {
 // into the test runner's diagnostic stream.
 do {
     try work()
-} catch is ExpectedError {
-    // expected — assertion below confirms the throw site
+} catch let error as NetworkError {
+    #expect(error == .timedOut)
 } catch {
     Issue.record("unexpected error type: \(error)")
 }

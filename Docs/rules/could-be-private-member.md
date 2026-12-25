@@ -81,8 +81,11 @@ struct Service {
 
 // File: Consumer.swift
 struct Consumer {
-    let service = Service()
-    func load() { let data = service.fetchData() }
+    private let service = Service()       // used only here, so private
+
+    init() { load() }
+
+    private func load() { print(service.fetchData()) }
 }
 ```
 

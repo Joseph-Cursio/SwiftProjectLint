@@ -227,21 +227,25 @@ struct Utility {
 
 ### Violating Examples
 ```swift
-struct ContentView: View {
-    // Warning: computed property returning some View
+struct ArticleView: View {
+    let title: String
+    let text: String
+
+    // Warning: computed property returning some View, which reads only one of the view's two inputs
     var header: some View {
-        Text("Title").font(.largeTitle)
+        Text(title).font(.largeTitle)
     }
 
     // Info: @ViewBuilder mitigates slightly
     @ViewBuilder
     var footer: some View {
-        Text("Footer")
+        Text("\(text.count) characters")
     }
 
     var body: some View {
         VStack {
             header
+            Text(text)
             footer
         }
     }
