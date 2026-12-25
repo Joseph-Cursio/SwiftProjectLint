@@ -278,11 +278,13 @@ struct BlockingIOOnMainActorVisitorTests {
         #expect(issues.allSatisfy { $0.suggestion?.contains("withCheckedContinuation") == true })
     }
 
-    @Test
-    func classifiesRemoteStringContentsAsNetwork() {
+    @Test("a web address is a network request, with a word for a local file in it too", arguments: [
+        "motd", "profile", "config.json",
+    ])
+    func classifiesRemoteStringContentsAsNetwork(page: String) {
         let issues = BlockingIOHarness.issues("""
         @MainActor func fetchMotd() -> String? {
-            try? String(contentsOf: URL(string: "https://example.com/motd")!, encoding: .utf8)
+            try? String(contentsOf: URL(string: "https://example.com/\(page)")!, encoding: .utf8)
         }
         """)
 

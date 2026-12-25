@@ -125,7 +125,7 @@ enum BlockingCallCatalog {
             return BlockingCall(display: display(typeName, node), kind: .fileRead)
         }
         // A URL is remote, or a file, or — for a plain `url` — either; the call blocks all the same.
-        guard NetworkingVisitor.isLikelyLocalURL(first.expression) else {
+        guard LocalURLHeuristic.isLikelyLocal(first.expression) else {
             // `Synchronous Network Call` reports exactly this spelling with a remote-looking URL.
             let isReportedElsewhere = typeName == "Data" && isInitCall == false
             return isReportedElsewhere ? nil : BlockingCall(display: display(typeName, node), kind: .network)

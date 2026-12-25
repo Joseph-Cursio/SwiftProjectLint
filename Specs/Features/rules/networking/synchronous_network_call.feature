@@ -26,11 +26,10 @@ Feature: Synchronous Network Call
         | 1    | error    |
 
     # "profile" has "file" in it.
-    @wip @issue:370
     Scenario Outline: An address with a word for a local file in it: <address>
       Given the Swift file:
         """swift
-        let data = try Data(contentsOf: URL(string: "<address>")!)
+        let data = try Data(contentsOf: URL(string: <address>)!)
         """
       When the file is checked for "Synchronous Network Call"
       Then these issues are reported:
@@ -38,9 +37,10 @@ Feature: Synchronous Network Call
         | 1    | error    |
 
       Examples:
-        | address                         |
-        | https://example.com/profile     |
-        | https://example.com/config.json |
+        | address                           |
+        | "https://example.com/profile"     |
+        | "https://example.com/config.json" |
+        | "https://example.com/" + path     |
 
   Rule: A local file, or no address at all, is not
 
@@ -58,6 +58,9 @@ Feature: Synchronous Network Call
         let rules = try Data(contentsOf: dir.appendingPathComponent("rules.json"))
         let bundled = try Data(contentsOf: Bundle.main.url(forResource: "data", withExtension: "json")!)
         let temporary = try Data(contentsOf: tempURL)
+        let hosts = try Data(contentsOf: URL(string: "file:///etc/hosts")!)
+        let report = try Data(contentsOf: URL(string: "file:///tmp/" + name)!)
+        let page = try Data(contentsOf: URL(string: name, relativeTo: folder)!)
 
         // Data() without contentsOf — fine
         let emptyData = Data()
