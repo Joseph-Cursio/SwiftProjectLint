@@ -31,8 +31,24 @@ Feature: Legacy Formatter
         | 5    | info     |
         | 12   | info     |
 
-    # The page says that this isn't reported, and the finding itself suggests it. A test expects the finding.
-    @undecided @issue:372
+    Scenario: In a computed static property, which creates one each time
+      Given the Swift file:
+        """swift
+        extension DateFormatter {
+            static var medium: DateFormatter {
+                let fmt = DateFormatter()
+                fmt.dateStyle = .medium
+                return fmt
+            }
+        }
+        """
+      When the file is checked for "Legacy Formatter"
+      Then these issues are reported:
+        | line | severity |
+        | 3    | info     |
+
+  Rule: A formatter kept in a static property, which the finding suggests, is not
+
     Scenario: A formatter kept in a static property
       Given the Swift file:
         """swift
@@ -45,9 +61,7 @@ Feature: Legacy Formatter
         }
         """
       When the file is checked for "Legacy Formatter"
-      Then these issues are reported:
-        | line | severity |
-        | 3    | info     |
+      Then nothing is reported
 
   Rule: Its replacement, and what another rule reports, are not
 

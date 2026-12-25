@@ -12,6 +12,8 @@
 ### Discussion
 `LegacyFormatterVisitor` inspects `FunctionCallExprSyntax` nodes for direct instantiation of `DateFormatter`, `NumberFormatter`, or `MeasurementFormatter`. To avoid double-flagging with the existing `formatterInViewBody` rule (which fires at `.warning` severity), this rule skips the `body` computed property of View-conforming structs.
 
+It also skips a formatter that is created for the initial value of a stored static property, since that happens once. That covers `static let medium = DateFormatter()` and a closure that is called on the spot, `static let medium = { … }()`. A computed static property, a static function and a stored closure are still reported, because they create a formatter each time.
+
 ### Non-Violating Examples
 ```swift
 // Modern FormatStyle API
@@ -37,7 +39,7 @@ struct MyView: View {
 
 ### Violating Examples
 ```swift
-// Instantiation anywhere outside view body
+// Instantiation outside a view body and a static property
 let formatter = DateFormatter()
 formatter.dateStyle = .medium
 
@@ -45,6 +47,15 @@ func format(_ value: Double) -> String {
     let fmt = NumberFormatter()
     fmt.numberStyle = .decimal
     return fmt.string(from: NSNumber(value: value)) ?? ""
+}
+
+extension DateFormatter {
+    // Computed, so each use creates a formatter
+    static var short: DateFormatter {
+        let fmt = DateFormatter()
+        fmt.dateStyle = .short
+        return fmt
+    }
 }
 
 class DataExporter {

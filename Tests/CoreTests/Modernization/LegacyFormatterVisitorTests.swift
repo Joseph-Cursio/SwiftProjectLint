@@ -100,20 +100,34 @@ struct LegacyFormatterVisitorTests {
         #expect(issues.isEmpty)
     }
 
-    @Test func testNoIssueForStaticCachedFormatter() {
-        let source = """
-        extension DateFormatter {
-            static let medium: DateFormatter = {
-                let fmt = DateFormatter()
-                fmt.dateStyle = .medium
-                return fmt
-            }()
-        }
-        """
-        let issues = filteredIssues(source)
-        // Static cached initialization is still flagged — the rule suggests
-        // FormatStyle as the preferred alternative. This is intentional at .info.
-        #expect(issues.count == 1)
+    @Test("a formatter created once for a static property isn't reported", arguments: [
+        "static let medium = DateFormatter()",
+        "static var medium: DateFormatter = DateFormatter()",
+        "private nonisolated(unsafe) static let medium = DateFormatter()",
+        "static let medium: DateFormatter = { let fmt = DateFormatter(); fmt.dateStyle = .medium; return fmt }()",
+        "static let medium: DateFormatter = { if isShort { return DateFormatter() }; return other }()",
+        "static let stamp: String = { let fmt = DateFormatter(); return fmt.string(from: .now) }()",
+        "static let medium = configured(DateFormatter())",
+        "static let all = [NumberFormatter(), NumberFormatter()]",
+    ])
+    func staticProperty(_ member: String) {
+        #expect(filteredIssues("struct Formats { \(member) }").isEmpty)
+    }
+
+    @Test("a formatter that a static member creates each time is reported", arguments: [
+        "static var medium: DateFormatter { DateFormatter() }",
+        "static var medium: DateFormatter { get { DateFormatter() } }",
+        "static var style = Style.medium { didSet { apply(DateFormatter()) } }",
+        "static func medium() -> DateFormatter { DateFormatter() }",
+        "static let make: () -> DateFormatter = { DateFormatter() }",
+        "static let make = Factory { DateFormatter() }",
+        "static let make = { () -> DateFormatter in let fmt = { DateFormatter() }(); return fmt }",
+        "let medium = DateFormatter()",
+        "lazy var medium = { DateFormatter() }()",
+        "init() { formatter = DateFormatter() }",
+    ])
+    func createdEachTime(_ member: String) {
+        #expect(filteredIssues("struct Formats { \(member) }").count == 1)
     }
 
     @Test func testNoIssueForUnrelatedTypes() {
