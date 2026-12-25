@@ -63,6 +63,39 @@ struct SwiftProjectLintSuppressionVisitorTests {
         #expect(issue.message.contains(rule))
     }
 
+    // MARK: - After code
+
+    @Test("disable:this after code is reported on its own line", arguments: [
+        ("let one = 1\nlet two = 42 // swiftprojectlint:disable:this magic-number\n\n\nlet three = 3", 2),
+        ("let text = \"\"\"\n    one\n    \"\"\" // swiftprojectlint:disable:this magic-number", 3),
+        ("func run() {\n} // swiftprojectlint:disable:this magic-number", 2),
+        ("let two = 42 /* a\n b */ // swiftprojectlint:disable:this magic-number\nlet three = 3", 2),
+    ])
+    func detectsDisableThisAfterCode(source: String, line: Int) throws {
+        let visitor = makeVisitor()
+        let tree = Parser.parse(source: source)
+        visitor.setSourceLocationConverter(SourceLocationConverter(fileName: "File.swift", tree: tree))
+        visitor.walk(tree)
+        let issue = try #require(visitor.detectedIssues.first)
+        #expect(visitor.detectedIssues.count == 1)
+        #expect(issue.message.contains("swiftprojectlint:disable:this magic-number"))
+        #expect(issue.lineNumber == line)
+    }
+
+    @Test("the directives that do nothing after code aren't reported there", arguments: [
+        "let two = 42 // swiftprojectlint:disable magic-number",
+        "let two = 42 // swiftprojectlint:disable:next magic-number",
+        "let two = 42 // see swiftprojectlint:disable:this magic-number",
+        "let two = 42 /* swiftprojectlint:disable:this magic-number */",
+        "let two = 42 //swiftprojectlint:disable:this magic-number",
+        "let two = 42 //  swiftprojectlint:disable:this magic-number",
+    ])
+    func ignoresDirectivesWithoutEffect(source: String) {
+        let visitor = makeVisitor()
+        runVisitor(visitor, source: source + "\nlet three = 3")
+        #expect(visitor.detectedIssues.isEmpty)
+    }
+
     // MARK: - Multiple Rules on One Line
 
     @Test

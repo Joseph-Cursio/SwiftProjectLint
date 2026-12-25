@@ -282,7 +282,8 @@ public final class ProjectLinter: ProjectAnalyzerProtocol {
         )
         issues.append(contentsOf: Self.applyInlineSuppression(
             to: crossFilePatternIssues,
-            files: perFile.files
+            files: perFile.files,
+            trees: perFile.astCache
         ))
 
         // A rule that reads the package purity says nothing about a file the facts were not built

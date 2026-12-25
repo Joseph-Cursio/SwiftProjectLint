@@ -56,9 +56,6 @@ struct SuppressionAuditTests {
     // MARK: - Auditing a file
 
     @Test func reportsTheNameLineAndInertness() throws {
-        // Escaped newlines, not a multi-line literal — see the note in
-        // `InlineSuppressionFilterTests`: the parser scans lines, so a wrong-key
-        // fixture written the readable way is a directive in this very file.
         let source = "let x = 1\n// swiftprojectlint:disable:next legacy-observable-object\nfinal class Model {}"
         let found = SuppressionAudit.unrecognizedNames(in: source, filePath: "Model.swift")
         #expect(found.count == 1)

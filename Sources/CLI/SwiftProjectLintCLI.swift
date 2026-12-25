@@ -149,7 +149,7 @@ struct SwiftProjectLintCLI: AsyncParsableCommand {
         // Five such comments existed in this repository alone, and 26 of the 208
         // rule keys are not the spelling a reader would guess, so the notice carries
         // the key it thinks was meant. Same stderr channel and reasoning as above.
-        Self.reportUnrecognizedSuppressionNames(projectRoot: absolutePath, configuration: lintConfiguration)
+        await Self.reportUnrecognizedSuppressionNames(projectRoot: absolutePath, configuration: lintConfiguration)
 
         // A misspelled layer path or `may_depend_on` entry does not error: the layer rules simply
         // check less, and a clean result over a layer containing no files looks exactly like a clean
@@ -240,8 +240,11 @@ struct SwiftProjectLintCLI: AsyncParsableCommand {
 
     /// Audits the project's suppression comments and writes a notice when any name
     /// matches no rule. Nothing is written when they all resolve.
-    private static func reportUnrecognizedSuppressionNames(projectRoot: String, configuration: LintConfiguration) {
-        let unrecognized = unrecognizedSuppressionNames(projectRoot: projectRoot, configuration: configuration)
+    private static func reportUnrecognizedSuppressionNames(
+        projectRoot: String,
+        configuration: LintConfiguration
+    ) async {
+        let unrecognized = await unrecognizedSuppressionNames(projectRoot: projectRoot, configuration: configuration)
         guard !unrecognized.isEmpty else { return }
         printToStandardError(SuppressionAudit.notice(for: unrecognized))
     }
@@ -251,29 +254,19 @@ struct SwiftProjectLintCLI: AsyncParsableCommand {
     /// A second walk of the tree rather than a value threaded out of `analyzeProject`,
     /// matching how `skippedNestedPackages` above is obtained: the linter's return type
     /// is `[LintIssue]` and has 59 call sites, so widening it to carry a diagnostic
-    /// costs more than reading the files again. The pass reads and scans lines — no
-    /// parsing — and the files are already in the page cache from the run above.
+    /// costs more than reading the files again. The pass parses only the files that mention a
+    /// directive, and the files are already in the page cache from the run above.
     static func unrecognizedSuppressionNames(
         projectRoot: String,
         configuration: LintConfiguration
-    ) -> [UnrecognizedSuppressionName] {
-        let root = ProjectRoot(projectRoot)
-        return FileAnalysisUtils.findSwiftFiles(
+    ) async -> [UnrecognizedSuppressionName] {
+        let files = await FileAnalysisUtils.findSwiftFiles(
             in: projectRoot,
             excludedPaths: configuration.excludedPaths,
             excludedFilenames: configuration.excludedFilenames,
             includeNestedPackages: configuration.includeNestedPackages
         )
-        .sorted()
-        .flatMap { path -> [UnrecognizedSuppressionName] in
-            guard let content = try? String(contentsOfFile: path, encoding: .utf8) else { return [] }
-            // A file outside the root has no relative spelling, so the notice names
-            // the absolute path rather than a shortened one that would be wrong.
-            return SuppressionAudit.unrecognizedNames(
-                in: content,
-                filePath: root.relativePath(of: path)?.value ?? path
-            )
-        }
+        return await SuppressionAudit.unrecognizedNames(inFiles: files.sorted(), projectRoot: projectRoot)
     }
 
     private static func reportRuleNameConfigurationProblems(path: String, explicit: Bool) {

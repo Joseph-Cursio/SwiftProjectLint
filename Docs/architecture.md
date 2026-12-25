@@ -38,7 +38,7 @@ SwiftProjectLintVisitors        (+ SwiftSyntax)
 SwiftProjectLintRegistry        (+ SwiftSyntax)
     ↑           ↑
 SwiftProjectLintConfig      SwiftProjectLintRules
-    (+ Yams)                    (+ SwiftSyntax)
+    (+ Yams, SwiftSyntax)       (+ SwiftSyntax)
         ↑           ↑
 SwiftProjectLintEngine
         ↑
@@ -136,7 +136,7 @@ SwiftProjectLintRegistry/Sources/
 
 ### SwiftProjectLintConfig
 
-Configuration loading, file discovery, and inline suppression. Depends on Yams for YAML parsing.
+Configuration loading, file discovery, and inline suppression. Depends on Yams for YAML parsing, and on swift-syntax to read suppression comments.
 
 ```
 SwiftProjectLintConfig/Sources/
@@ -152,6 +152,7 @@ SwiftProjectLintConfig/Sources/
 │   ├── DirectoryScanner.swift
 │   └── DirectoryNode.swift
 └── Suppression/
+    ├── DirectiveCommentCollector.swift
     ├── InlineSuppressionParser.swift
     └── InlineSuppressionFilter.swift
 ```
@@ -282,7 +283,7 @@ Rules are identified by `RuleIdentifier`, a `CaseIterable` enum whose raw values
 
 ## Inline Suppression
 
-`InlineSuppressionParser` scans a file's source text for `// swiftprojectlint:` directives and produces an array of `SuppressionDirective` values. `InlineSuppressionFilter` converts those directives into closed line ranges keyed by `RuleIdentifier?` (nil = all rules), then removes any `LintIssue` whose line number falls within a suppressed range for its rule.
+`InlineSuppressionParser` reads the `// swiftprojectlint:` comments from a file's syntax tree (collected by `DirectiveCommentCollector`) and produces an array of `SuppressionDirective` values. Only `disable:this` may follow code on its line. `InlineSuppressionFilter` converts those directives into closed line ranges keyed by `RuleIdentifier?` (nil = all rules), then removes any `LintIssue` whose line number falls within a suppressed range for its rule.
 
 This runs inside `ProjectLinter.analyzeFile` immediately after visitor detection, before results are returned to the task group.
 

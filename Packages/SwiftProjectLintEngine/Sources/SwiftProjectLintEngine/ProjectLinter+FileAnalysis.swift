@@ -279,7 +279,7 @@ extension ProjectLinter {
             )
         }
 
-        let issues = InlineSuppressionFilter.filter(rawIssues, fileContent: content)
+        let issues = InlineSuppressionFilter.filter(rawIssues, fileContent: content, tree: parsedAST)
         return AnalyzedFile(file: file, issues: issues, parsedAST: parsedAST)
     }
 
@@ -330,10 +330,11 @@ extension ProjectLinter {
     /// file issues are emitted by `CrossFileAnalysisEngine` and
     /// previously bypassed suppression entirely; this method closes that
     /// gap so `// swiftprojectlint:disable*` comments work equivalently
-    /// for both rule kinds.
+    /// for both rule kinds. `trees` holds each file's syntax tree, by relative path.
     static func applyInlineSuppression(
         to crossFileIssues: [LintIssue],
-        files: [ProjectFile]
+        files: [ProjectFile],
+        trees: [String: SourceFileSyntax]
     ) -> [LintIssue] {
         guard !crossFileIssues.isEmpty else { return crossFileIssues }
 
@@ -355,7 +356,8 @@ extension ProjectLinter {
             }
             filtered.append(contentsOf: InlineSuppressionFilter.filter(
                 issuesInFile,
-                fileContent: content
+                fileContent: content,
+                tree: trees[filePath]
             ))
         }
 

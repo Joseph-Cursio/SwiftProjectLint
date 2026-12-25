@@ -90,8 +90,7 @@ Feature: Inline suppression comments
 
   Rule: disable:this covers the line the comment is on
 
-    # README.md and the user guide show it this way, but a comment after code isn't read at all.
-    @wip @issue:352
+    # It was once ignored here, which is where README.md and the user guide show it.
     Scenario: A comment at the end of a line of code
       Given the Swift file:
         """swift
@@ -120,6 +119,44 @@ Feature: Inline suppression comments
       Then the issues left are:
         | line | rule         |
         | 2    | Magic Number |
+
+  Rule: disable, enable and disable:next need a line of their own
+
+    # A disable after code most likely means that line. Reading it would hide the rest of the file's issues too.
+    Scenario Outline: After code, the comment is ignored
+      Given the Swift file:
+        """swift
+        let first = try! load() // swiftprojectlint:<directive> force-try
+        let second = try! load()
+        """
+      And the issues found are:
+        | line | rule      |
+        | 1    | Force Try |
+        | 2    | Force Try |
+      When inline suppression is applied
+      Then the issues left are:
+        | line | rule      |
+        | 1    | Force Try |
+        | 2    | Force Try |
+
+      Examples:
+        | directive    |
+        | disable      |
+        | disable:next |
+
+    Scenario: An enable after code doesn't end a disable
+      Given the Swift file:
+        """swift
+        // swiftprojectlint:disable force-try
+        let first = try! load() // swiftprojectlint:enable force-try
+        let second = try! load()
+        """
+      And the issues found are:
+        | line | rule      |
+        | 2    | Force Try |
+        | 3    | Force Try |
+      When inline suppression is applied
+      Then no issues are left
 
   Rule: disable covers everything from the comment to the matching enable
 
@@ -283,7 +320,7 @@ Feature: Inline suppression comments
 
   Rule: Only a comment is a directive
 
-    @wip @issue:350
+    # Suppression comments were once looked for line by line, in strings too.
     Scenario: A directive inside a multi-line string suppresses nothing
       Given the Swift file:
         ```swift
@@ -292,6 +329,35 @@ Feature: Inline suppression comments
         """
         let model = try! load()
         ```
+      And the issues found are:
+        | line | rule      |
+        | 4    | Force Try |
+      When inline suppression is applied
+      Then the issues left are:
+        | line | rule      |
+        | 4    | Force Try |
+
+    Scenario: A directive quoted in a string on the same line suppresses nothing
+      Given the Swift file:
+        """swift
+        let help = "// swiftprojectlint:disable:this force-try" + (try! load())
+        """
+      And the issues found are:
+        | line | rule      |
+        | 1    | Force Try |
+      When inline suppression is applied
+      Then the issues left are:
+        | line | rule      |
+        | 1    | Force Try |
+
+    Scenario: A directive inside a block comment suppresses nothing
+      Given the Swift file:
+        """swift
+        /*
+        // swiftprojectlint:disable
+        */
+        let model = try! load()
+        """
       And the issues found are:
         | line | rule      |
         | 4    | Force Try |

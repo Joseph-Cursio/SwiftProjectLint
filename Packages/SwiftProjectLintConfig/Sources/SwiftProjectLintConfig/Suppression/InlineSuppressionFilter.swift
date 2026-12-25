@@ -1,12 +1,13 @@
 import Foundation
 import SwiftProjectLintModels
+import SwiftSyntax
 
 /// Filters lint issues according to inline suppression comments in the source file.
 ///
 /// Works per-file: callers supply issues *for a single file* plus that file's source
 /// text. Per-file rules go through `analyzeFile`; cross-file rules are grouped by
 /// their primary file (first `LintIssue.locations` entry) and filtered via
-/// `ProjectLinter.applyInlineSuppression(to:files:)`.
+/// `ProjectLinter.applyInlineSuppression(to:files:trees:)`.
 ///
 /// Multi-location issues (a single diagnostic pointing at several files — rare for
 /// idempotency rules, more common for duplicate-state rules) are filtered against
@@ -19,10 +20,15 @@ public enum InlineSuppressionFilter {
     /// - Parameters:
     ///   - issues:      Issues detected for a single file.
     ///   - fileContent: The raw source text of that file.
-    public static func filter(_ issues: [LintIssue], fileContent: String) -> [LintIssue] {
+    ///   - tree:        That file's syntax tree, if there is one, which saves parsing it again.
+    public static func filter(
+        _ issues: [LintIssue],
+        fileContent: String,
+        tree: SourceFileSyntax? = nil
+    ) -> [LintIssue] {
         guard !issues.isEmpty else { return issues }
 
-        let directives = InlineSuppressionParser.parse(fileContent: fileContent)
+        let directives = InlineSuppressionParser.parse(fileContent: fileContent, tree: tree)
         guard !directives.isEmpty else { return issues }
 
         let lines = fileContent.sourceLines.map(String.init)

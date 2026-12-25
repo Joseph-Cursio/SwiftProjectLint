@@ -142,9 +142,7 @@ class DocumentationVisitor: BasePatternVisitor {
     struct Configuration {
         let checkPublicAPIsOnly: Bool
 
-        // swiftprojectlint:disable:this could-be-private-member
         static let `default` = Self(checkPublicAPIsOnly: true)
-        // swiftprojectlint:disable:this could-be-private-member
         static let strict = Self(checkPublicAPIsOnly: false)
     }
 }
