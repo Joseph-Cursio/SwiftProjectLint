@@ -24,6 +24,7 @@ let package = Package(
     dependencies: [
         .package(path: "../SwiftProjectLintModels"),
         .package(url: "https://github.com/jpsim/Yams.git", from: "5.0.0"),
+        .package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "603.0.2"),
     ],
     targets: [
         .target(
@@ -31,6 +32,10 @@ let package = Package(
             dependencies: [
                 "SwiftProjectLintModels",
                 .product(name: "Yams", package: "Yams"),
+                // Suppression comments are read from the syntax tree, so text in a string is never
+                // mistaken for one.
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
+                .product(name: "SwiftParser", package: "swift-syntax"),
             ],
             path: "Sources/SwiftProjectLintConfig",
             swiftSettings: swiftSettings

@@ -172,6 +172,8 @@ let b = result!
 | `// swiftprojectlint:disable:next rule-name` | Suppress the next line of code only (blank and `//` lines are skipped) |
 | `// swiftprojectlint:disable:this rule-name` | Suppress this line only |
 
+Put `disable:this` at the end of the line of code it is for. The others go on a line of their own, and are ignored after code.
+
 Rule keys are the doc file name under `Docs/rules/` — the lowercased display name with
 spaces replaced by hyphens, which is not always the spelling you would guess
 (`legacy-observableobject`, not `legacy-observable-object`). A name that matches no rule

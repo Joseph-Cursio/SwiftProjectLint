@@ -15,6 +15,9 @@ final class SwiftProjectLintSuppressionVisitor: SuppressionVisitorBase {
         ]
     }
 
+    /// The one directive `InlineSuppressionParser` reads after code. The others do nothing there.
+    override var directivesAfterCode: [String] { ["swiftprojectlint:disable:this"] }
+
     override var toolName: String { "SwiftProjectLint" }
 
     override var suggestion: String {

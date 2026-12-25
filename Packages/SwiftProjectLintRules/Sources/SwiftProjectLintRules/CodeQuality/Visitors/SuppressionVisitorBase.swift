@@ -18,6 +18,11 @@ class SuppressionVisitorBase: BasePatternVisitor {
     /// bare disable of the rules `:next` and `foo`.
     var directives: [String] { [] }
 
+    /// The directives to match in a comment that follows code on its line too, most-specific first.
+    ///
+    /// Such a comment is trailing trivia, which is read for these alone. Empty by default.
+    var directivesAfterCode: [String] { [] }
+
     /// Human-readable tool name used in the issue message (e.g. `"SwiftLint"`).
     var toolName: String { "" }
 
@@ -36,20 +41,35 @@ class SuppressionVisitorBase: BasePatternVisitor {
     override func visit(_ node: TokenSyntax) -> SyntaxVisitorContinueKind {
         for piece in node.leadingTrivia {
             switch piece {
-            case .lineComment(let text):
-                checkForSuppression(text, node: Syntax(node))
-
-            case .blockComment(let text):
-                checkForSuppression(text, node: Syntax(node))
+            case .lineComment(let text), .blockComment(let text):
+                checkForSuppression(text, directives: directives, node: node, line: getLineNumber(for: Syntax(node)))
 
             default:
                 break
             }
         }
+        checkAfterCode(node)
         return .visitChildren
     }
 
-    private func checkForSuppression(_ text: String, node: Syntax) {
+    /// Checks the comments that follow `token` on its line.
+    ///
+    /// Each is reported on the line it is on, which a block comment before it can set apart from the
+    /// token's. Only the spelling that takes effect counts: `//`, one space, the directive.
+    private func checkAfterCode(_ token: TokenSyntax) {
+        guard directivesAfterCode.isEmpty == false else { return }
+        var position = token.endPositionBeforeTrailingTrivia
+        for piece in token.trailingTrivia {
+            if case .lineComment(let text) = piece,
+               directivesAfterCode.contains(where: { text.hasPrefix("// " + $0) }) {
+                let line = sourceLocationConverter?.location(for: position).line ?? 1
+                checkForSuppression(text, directives: directivesAfterCode, node: token, line: line)
+            }
+            position += piece.sourceLength
+        }
+    }
+
+    private func checkForSuppression(_ text: String, directives: [String], node: TokenSyntax, line: Int) {
         // Strip comment delimiters so block comments (/* ... */) work cleanly
         var cleaned = text.trimmingCharacters(in: .whitespaces)
         if cleaned.hasPrefix("//") {
@@ -66,7 +86,7 @@ class SuppressionVisitorBase: BasePatternVisitor {
         // the qualified forms.
         //
         // The directive must START the comment, which is the same line `InlineSuppressionParser`
-        // draws: it requires `hasPrefix("// swiftprojectlint:")` before it will suppress anything.
+        // draws: it requires a comment to start with `// swiftprojectlint:` before it will suppress anything.
         // This used to be a `range(of:)` search, so a comment that merely *mentioned* a directive
         // in prose was inventoried as one — and prose about suppression directives is written by
         // exactly the people who go looking for this rule's output. Every following word became a
@@ -83,8 +103,8 @@ class SuppressionVisitorBase: BasePatternVisitor {
                 addIssue(
                     severity: .warning,
                     message: "\(toolName) suppression: \(directive) \(rule)",
-                    filePath: getFilePath(for: node),
-                    lineNumber: getLineNumber(for: node),
+                    filePath: getFilePath(for: Syntax(node)),
+                    lineNumber: line,
                     suggestion: suggestion,
                     ruleName: ruleIdentifier
                 )

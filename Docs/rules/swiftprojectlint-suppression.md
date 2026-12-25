@@ -14,7 +14,7 @@ Tracking suppressions makes it easy to audit how often lint rules are bypassed a
 ### Scope
 - Flags `// swiftprojectlint:disable <rule>` (block suppression)
 - Flags `// swiftprojectlint:disable:next <rule>` (next-line suppression)
-- Flags `// swiftprojectlint:disable:this <rule>` (current-line suppression)
+- Flags `// swiftprojectlint:disable:this <rule>` (current-line suppression), after code too. The other two do nothing there, so they aren't reported
 - Handles block comment variants (`/* swiftprojectlint:disable ... */`)
 - Reports one issue per suppressed rule when multiple rules appear on one line
 - Does not flag `// swiftprojectlint:enable` (re-enabling is not a suppression)
@@ -40,8 +40,7 @@ let val = try! something()
 // swiftprojectlint:disable:next magic-number
 let timeout = 30
 
-// swiftprojectlint:disable:this could-be-private
-func helper() { }
+func helper() { } // swiftprojectlint:disable:this could-be-private
 
 // swiftprojectlint:disable force-try force-unwrap magic-number
 // ^ reports three separate issues, one per rule

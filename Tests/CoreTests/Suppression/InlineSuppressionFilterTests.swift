@@ -25,13 +25,6 @@ struct InlineSuppressionFilterTests {
         // which reads as targeting one rule — disabled every rule on the next
         // line. Five such comments existed in this repository, and one of them
         // was hiding the rule whose job is to report suppression comments.
-        // Written with escaped newlines rather than a multi-line literal, and every
-        // unknown-key fixture below is. `InlineSuppressionParser` scans lines, so it
-        // cannot tell a comment from a line inside a string literal — a triple-quoted
-        // fixture here is a directive *in this file* as far as the parser and the new
-        // audit are concerned, and the audit would report this repository's own tests
-        // on every run. Valid-key fixtures elsewhere stay multi-line; only the
-        // deliberately-wrong ones produce a notice.
         let source = "// swiftprojectlint:disable:next totally-fictional-rule\ntry! riskyCall()"
         let issues = [issue(rule: .forceTry, line: 2), issue(rule: .magicNumber, line: 2)]
         let result = InlineSuppressionFilter.filter(issues, fileContent: source)

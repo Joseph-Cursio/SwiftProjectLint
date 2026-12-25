@@ -1,5 +1,7 @@
 import Foundation
+import SwiftParser
 import SwiftProjectLintModels
+import SwiftSyntax
 
 /// A parsed inline suppression directive from a Swift source comment.
 public struct SuppressionDirective: Sendable {
@@ -56,41 +58,48 @@ public struct SuppressionDirective: Sendable {
 /// // swiftprojectlint:disable
 /// ```
 ///
+/// The comment stands on a line of its own. `disable:this` may also follow code, which is where it is
+/// useful; the other three are ignored there. A `disable` written after code most likely means that
+/// line, and reading it would switch the rule off for the rest of the file without a word.
+///
+/// Directives are read from the comments of the syntax tree, so the same text inside a string or a
+/// block comment is not one.
+///
 /// Rule names use the kebab-case form of `RuleIdentifier.suppressionKey`,
 /// e.g. `force-try`, `fat-view-detection`, `magic-number`.
 public enum InlineSuppressionParser {
-    private static let commentPrefix = "// swiftprojectlint:"
+    static let commentPrefix = "// swiftprojectlint:"
 
     private static let keyToRule: [String: RuleIdentifier] = {
         Dictionary(uniqueKeysWithValues: RuleIdentifier.allCases.map { ($0.suppressionKey, $0) })
     }()
 
-    /// Parses all suppression directives found in `fileContent`.
-    public static func parse(fileContent: String) -> [SuppressionDirective] {
-        var directives: [SuppressionDirective] = []
-        let lines = fileContent.sourceLines
-
-        for (index, rawLine) in lines.enumerated() {
-            let lineNumber = index + 1
-            let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
-            guard trimmed.hasPrefix(commentPrefix) else { continue }
-
-            let rest = String(trimmed.dropFirst(commentPrefix.count))
-            guard let (kind, rulesPart) = parseKindAndRules(from: rest) else { continue }
-
-            let parsed = parseRules(from: rulesPart)
-            directives.append(SuppressionDirective(
-                kind: kind,
-                rules: parsed.rules,
-                unrecognizedNames: parsed.unrecognized,
-                line: lineNumber
-            ))
-        }
-
-        return directives
+    /// Parses all suppression directives found in `fileContent`, in source order.
+    ///
+    /// Pass the file's `tree` when there is one. Without it, a file that mentions no directive is
+    /// answered from its text, and any other is parsed here, which recurses as deep as the source
+    /// nests.
+    public static func parse(fileContent: String, tree: SourceFileSyntax? = nil) -> [SuppressionDirective] {
+        guard fileContent.contains(commentPrefix) else { return [] }
+        let collector = DirectiveCommentCollector(tree: tree ?? Parser.parse(source: fileContent))
+        return collector.comments.compactMap(directive(from:))
     }
 
     // MARK: - Private
+
+    private static func directive(from comment: DirectiveComment) -> SuppressionDirective? {
+        let rest = String(comment.text.dropFirst(commentPrefix.count))
+        guard let (kind, rulesPart) = parseKindAndRules(from: rest),
+              kind == .disableThis || comment.followsCode == false else { return nil }
+
+        let parsed = parseRules(from: rulesPart)
+        return SuppressionDirective(
+            kind: kind,
+            rules: parsed.rules,
+            unrecognizedNames: parsed.unrecognized,
+            line: comment.line
+        )
+    }
 
     static func parseKindAndRules(from rest: String) -> (SuppressionDirective.Kind, String)? {
         let directives: [(String, SuppressionDirective.Kind)] = [

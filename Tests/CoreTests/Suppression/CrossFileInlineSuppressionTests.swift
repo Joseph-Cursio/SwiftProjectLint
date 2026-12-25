@@ -12,7 +12,7 @@ import Testing
 /// entirely, so `// swiftprojectlint:disable:next <rule-name>` silently
 /// did nothing.
 ///
-/// Fix: `ProjectLinter.applyInlineSuppression(to:files:)` groups cross-
+/// Fix: `ProjectLinter.applyInlineSuppression(to:files:trees:)` groups cross-
 /// file issues by their primary file and runs the existing filter on
 /// each group. Affected rules: `idempotencyViolation`,
 /// `nonIdempotentInRetryContext`, `missingIdempotencyKey`,

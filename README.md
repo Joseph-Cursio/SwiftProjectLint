@@ -112,7 +112,7 @@ SwiftProjectLintVisitors        (+ SwiftSyntax)
 SwiftProjectLintRegistry        (+ SwiftSyntax)
     |           |
 SwiftProjectLintConfig      SwiftProjectLintRules
-    (+ Yams)                    (+ SwiftSyntax)
+    (+ Yams, SwiftSyntax)       (+ SwiftSyntax)
         |           |
 SwiftProjectLintEngine
         |

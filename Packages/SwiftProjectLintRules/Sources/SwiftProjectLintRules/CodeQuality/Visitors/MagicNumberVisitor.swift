@@ -247,9 +247,7 @@ class MagicNumberVisitor: BasePatternVisitor {
     struct Configuration {
         let magicNumberThreshold: Int
 
-        // swiftprojectlint:disable:this could-be-private-member
         static let `default` = Self(magicNumberThreshold: 10)
-        // swiftprojectlint:disable:this could-be-private-member
         static let strict = Self(magicNumberThreshold: 5)
     }
 }

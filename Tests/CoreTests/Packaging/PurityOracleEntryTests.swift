@@ -144,10 +144,15 @@ struct PurityOracleEntryTests {
         // `ProjectLinter+Purity.swift`'s shared parse and the universe's manifest reads may call them.
         // Its third entry point stays on the tree; see the next test. A fourth must be sorted onto one
         // side of that line before it is used.
+        //
+        // `run` also serves the audit of suppression comments, which the CLI awaits outside any pass:
+        // it parses the files that hold one, and creates no oracle.
         let uses = Self.largeStackWorkersUses
         #expect(Set(uses.keys) == ["map", "run", "withExecutor"], "found \(uses)")
         #expect(uses["map"] == [Self.purityParse], "found \(uses)")
-        #expect(uses["run"] == [Self.purityParse], "found \(uses)")
+        #expect(uses["run"] == [Self.purityParse, Self.suppressionAudit], "found \(uses)")
+        let audit = try #require(Self.sources.first { $0.path == Self.suppressionAudit })
+        #expect(audit.identifierSequence.contains("PurityInferrer") == false)
 
         // Inside it, the helper serves `parseOnce`, `sharedParse` and `compiledUniverse`, which
         // discovery awaits before the binding, and nothing else.

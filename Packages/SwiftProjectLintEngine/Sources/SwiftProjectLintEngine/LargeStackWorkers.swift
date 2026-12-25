@@ -29,11 +29,13 @@ import Foundation
 /// ## Why this is safe for the run's task-local
 ///
 /// A thread does not inherit `PackagePurity.current`, which is why `PurityOracleEntryTests` forbids
-/// leaving the task tree. Every caller of ``map`` and ``run`` runs **before** `ProjectLinter.pass`
-/// binds it, and none creates an oracle that reads it: the parse and the manifest reads create none,
-/// and `ConstructionFacts.build` is SEI's own pass. ``withExecutor`` runs inside the binding, and
-/// may: a task-executor preference moves the task's jobs to other threads, not out of the task, so
-/// the binding is inherited. The test names this file as its one exception, checks that only those
+/// leaving the task tree. Every caller of ``map`` and ``run`` but one runs **before**
+/// `ProjectLinter.pass` binds it, and none creates an oracle that reads it: the parse and the manifest
+/// reads create none, and `ConstructionFacts.build` is SEI's own pass. The one is the audit of
+/// suppression comments, which belongs to no pass — the CLI awaits it after the analysis — and
+/// creates no oracle either. ``withExecutor`` runs inside the binding, and may: a task-executor
+/// preference moves the task's jobs to other threads, not out of the task, so the binding is
+/// inherited. The test names this file as its one exception, checks that only those
 /// callers use ``map`` and ``run``, and that only `pass` uses ``withExecutor``.
 enum LargeStackWorkers {
 
