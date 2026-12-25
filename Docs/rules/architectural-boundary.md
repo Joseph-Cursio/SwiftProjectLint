@@ -39,11 +39,11 @@ architectural_layers:
   domain:
     paths: ["Domain/", "UseCases/", "BusinessLogic/"]
     forbidden_imports: ["CoreData", "SwiftData", "UIKit", "SwiftUI", "Alamofire"]
-    forbidden_types:   ["URLSession", "UserDefaults", "NSManagedObject"]
+    forbidden_types:   ["URLSession", "UserDefaults", "NSManagedObject", "NSManagedObjectContext"]
   presentation:
     paths: ["ViewModels/", "Presentation/"]
     forbidden_imports: ["CoreData", "Alamofire"]
-    forbidden_types:   ["URLSession", "NSManagedObject"]
+    forbidden_types:   ["URLSession", "NSManagedObject", "NSManagedObjectContext"]
 ```
 
 Each layer entry maps a set of path prefixes to its forbidden imports and types. Files that don't match any declared layer are silently ignored. When a file matches more than one layer, for example `Features/` in one and `Features/Payments/` in another, the layer with the longer matching path applies. If a layer path matches no analysed file, the CLI warns on stderr, because a misspelled path would otherwise leave the layer unchecked without a word.

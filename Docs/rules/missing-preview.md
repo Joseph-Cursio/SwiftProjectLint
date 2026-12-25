@@ -55,8 +55,12 @@ struct SimpleWrapper: View {
 ```swift
 // Public view without preview — warning severity
 public struct PublicView: View {
-    var body: some View {
-        VStack { Text("Hello"); Text("World"); Text("Detail") }
+    public var body: some View {
+        VStack {
+            Text("Hello")
+            Text("World")
+            Text("Detail")
+        }
     }
 }
 
