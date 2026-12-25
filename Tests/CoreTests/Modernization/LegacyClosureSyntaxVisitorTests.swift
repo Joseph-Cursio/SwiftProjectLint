@@ -119,4 +119,69 @@ struct LegacyClosureSyntaxVisitorTests {
         let issues = filteredIssues(source)
         #expect(issues.isEmpty)
     }
+
+    // MARK: - Types that the code needs
+
+    @Test("types that decide something aren't reported", arguments: [
+        // The first value doesn't say its type
+        "words.reduce(into: [:]) { (r: inout [String: Int], w: String) in r[w] = 1 }",
+        "words.reduce([]) { (r: [String], w: String) in r + [w] }",
+        "words.reduce(into: [:], { (r: inout [String: Int], w: String) in r[w] = 1 })",
+        "words.reduce(nil) { (r: String?, w: String) in r ?? w }",
+        "words.reduce(into: .init()) { (r: inout Set<String>, w: String) in r.insert(w) }",
+        "words.reduce(into: Set()) { (r: inout Set<String>, w: String) in r.insert(w) }",
+        "words.reduce(into: ([], [])) { (r: inout ([String], [String]), w: String) in r.0.append(w) }",
+        "words.reduce(0) { (r: Double, w: String) in r + 1 }",
+        "words.reduce(-1) { (r: Double, w: String) in r + 1 }",
+        "let r: [String: Int]? = words.reduce(into: [:]) { (r: inout [String: Int], w: String) in r[w] = 1 }",
+        // Neither does the receiver
+        "[1, 2].map { (x: Double) in x / 2 }",
+        "[1, 2].enumerated().map { (i: Int, x: Double) in x / 2 }",
+        "(1...3).map { (x: Int8) in x / 2 }",
+        "stride(from: 0, to: 10, by: 5).map { (x: CGFloat) in x / 2 }",
+        "[Circle(), Square()].forEach { (shape: any Shape) in shape.draw() }",
+        "let t: Transform = .map { (x: Int) in x }",
+        // The labels are the closure's own
+        "pairs.map { (pair: (name: String, age: Int)) in pair.age }",
+    ])
+    func neededTypes(_ source: String) {
+        #expect(filteredIssues(source).isEmpty)
+    }
+
+    @Test("types that the code already says are reported", arguments: [
+        "words.reduce(into: [String: Int]()) { (r: inout [String: Int], w: String) in r[w] = 1 }",
+        "words.reduce(into: Set<String>()) { (r: inout Set<String>, w: String) in r.insert(w) }",
+        "words.reduce(into: Tally()) { (r: inout Tally, w: String) in r.add(w) }",
+        "words.reduce(makeTally()) { (r: Tally, w: String) in r.adding(w) }",
+        "words.reduce(start) { (r: Tally, w: String) in r.adding(w) }",
+        "words.reduce(0) { (r: Int, w: String) in r + w.count }",
+        "words.reduce(0.5) { (r: Double, w: String) in r + 1 }",
+        #"words.reduce("") { (r: String, w: String) in r + w }"#,
+        "words.reduce(false) { (r: Bool, w: String) in r || w.isEmpty }",
+        "let r: [String: Int] = words.reduce(into: [:]) { (r: inout [String: Int], w: String) in r[w] = 1 }",
+        "let r: [String: Int] = try words.reduce(into: [:]) { (r: inout [String:Int], w: String) in try add(w, &r) }",
+        "[1, 2].map { (x: Int) in x + 1 }",
+        "(0..<count).map { (i: Int) in i * 2 }",
+        "users.map { (user: User) -> String? in user.name }",
+        "users.map({ (user: User) in user.name })",
+        "users.first(where: { (user: User) in user.isAdmin })",
+        "pairs.map { (pair: (String, Int)) in pair.1 }",
+    ])
+    func redundantTypes(_ source: String) {
+        #expect(filteredIssues(source).count == 1)
+    }
+
+    // MARK: - Length
+
+    @Test("statements at every depth count towards the limit of ten", arguments: [(9, 1), (10, 0)])
+    func countsNestedStatements(inLoop: Int, issues: Int) {
+        let source = """
+        items.forEach { (item: Item) in
+            for part in item.parts {
+        \(String(repeating: "        use(part)\n", count: inLoop))
+            }
+        }
+        """
+        #expect(filteredIssues(source).count == issues)
+    }
 }
