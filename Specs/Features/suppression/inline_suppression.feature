@@ -73,8 +73,7 @@ Feature: Inline suppression comments
         | line | rule      |
         | 3    | Force Try |
 
-    # Only lines that start with // count as comments, so the /** */ line takes the suppression.
-    @wip @issue:354
+    # Only lines that start with // once counted as comments, so the /** */ line took the suppression.
     Scenario: A block comment is skipped like any other comment
       Given the Swift file:
         """swift
@@ -87,6 +86,45 @@ Feature: Inline suppression comments
         | 3    | Force Try |
       When inline suppression is applied
       Then no issues are left
+
+    Scenario: A block comment over several lines is skipped whole
+      Given the Swift file:
+        """swift
+        // swiftprojectlint:disable:next force-try
+        /*
+        Loads the model.
+        let old = try! load(1)
+
+        /* It never fails. */
+        */
+        let model = try! load()
+        let other = try! load()
+        """
+      And the issues found are:
+        | line | rule      |
+        | 8    | Force Try |
+        | 9    | Force Try |
+      When inline suppression is applied
+      Then the issues left are:
+        | line | rule      |
+        | 9    | Force Try |
+
+    Scenario: Code on the line where a block comment ends is the next line of code
+      Given the Swift file:
+        """swift
+        // swiftprojectlint:disable:next force-try
+        /* Loads
+        the model. */ let model = try! load()
+        let other = try! load()
+        """
+      And the issues found are:
+        | line | rule      |
+        | 3    | Force Try |
+        | 4    | Force Try |
+      When inline suppression is applied
+      Then the issues left are:
+        | line | rule      |
+        | 4    | Force Try |
 
   Rule: disable:this covers the line the comment is on
 

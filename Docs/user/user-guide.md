@@ -169,7 +169,7 @@ let b = result!
 |-----------|--------|
 | `// swiftprojectlint:disable rule-name` | Suppress from this line forward |
 | `// swiftprojectlint:enable rule-name` | Re-enable a suppressed rule |
-| `// swiftprojectlint:disable:next rule-name` | Suppress the next line of code only (blank and `//` lines are skipped) |
+| `// swiftprojectlint:disable:next rule-name` | Suppress the next line of code only (blank lines and comments are skipped) |
 | `// swiftprojectlint:disable:this rule-name` | Suppress this line only |
 
 Put `disable:this` at the end of the line of code it is for. The others go on a line of their own, and are ignored after code.

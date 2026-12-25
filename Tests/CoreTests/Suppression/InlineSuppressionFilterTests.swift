@@ -156,7 +156,7 @@ struct InlineSuppressionFilterTests {
     // MARK: - Rule isolation
 
     @Test func testDifferentRulesAreNotCrossContaminated() {
-        let source = "// swiftprojectlint:disable:next force-try"
+        let source = "// swiftprojectlint:disable:next force-try\ntry! riskyCall()!"
         let issues = [
             issue(rule: .forceTry, line: 2),
             issue(rule: .forceUnwrap, line: 2),
@@ -219,9 +219,9 @@ struct InlineSuppressionFilterTests {
 
     // MARK: - disable:next across an intervening doc comment
     //
-    // `disable:next` suppresses exactly `line + 1`, with no notion of what is on
-    // that line. When the directive sits above a *documented* declaration, the
-    // line it lands on is the doc comment and the declaration is never
+    // `disable:next` used to suppress exactly `line + 1`, with no notion of what
+    // is on that line. When the directive sat above a *documented* declaration,
+    // the line it landed on was the doc comment and the declaration was never
     // suppressed.
     //
     // This is not hypothetical and it is not merely inconvenient. SwiftLint's
