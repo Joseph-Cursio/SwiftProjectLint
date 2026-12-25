@@ -56,7 +56,7 @@ struct BlockingIOOnMainActorEndToEndTests {
             }
 
             func fetch() -> Data? {
-                try? Data(contentsOf: URL(string: "https://example.com/feed")!)
+                try? Data(contentsOf: URL(string: "https://example.com/profile")!)
             }
 
             func wait() async {

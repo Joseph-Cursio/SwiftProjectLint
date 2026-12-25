@@ -54,7 +54,7 @@ class NetworkingVisitor: BasePatternVisitor {
         }
 
         for arg in node.arguments where arg.label?.text == "contentsOf" {
-            if Self.isLikelyLocalURL(arg.expression) {
+            if LocalURLHeuristic.isLikelyLocal(arg.expression) {
                 return false
             }
 
@@ -70,73 +70,6 @@ class NetworkingVisitor: BasePatternVisitor {
         }
 
         return false
-    }
-
-    /// Heuristically determines whether a URL expression refers to a local file.
-    ///
-    /// Recognizes these patterns as local:
-    /// - `URL(fileURLWithPath:)` / `URL(filePath:)` / any `URL(...)` except `URL(string:)`
-    /// - `url.appendingPathComponent(...)` / `url.appending(...)` chains
-    /// - `Bundle.main.url(...)` / `Bundle.main.path(...)`
-    /// - Variable names containing "file", "path", "cache", "temp", "directory", or "folder"
-    ///
-    /// `URL(string:)` is the canonical way to construct network URLs and is treated as NOT local.
-    /// Variable names with no local or network hints default to local to avoid false positives.
-    ///
-    /// Static so `Blocking I/O On Main Actor` can leave this rule's findings to it.
-    static func isLikelyLocalURL(_ expr: ExprSyntax) -> Bool {
-        let text = expr.description.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        // URL(...) initializers: only URL(string:) is a network URL constructor
-        if let call = expr.as(FunctionCallExprSyntax.self) {
-            let calledText = call.calledExpression.description.trimmingCharacters(in: .whitespacesAndNewlines)
-            if calledText == "URL" {
-                let labels = call.arguments.compactMap { $0.label?.text }
-                if labels.contains("string") {
-                    // URL(string:) is used for http/https URLs — not local
-                    return false
-                }
-                // URL(fileURLWithPath:), URL(filePath:), URL(resolvingBookmarkData:), etc. — local
-                return true
-            }
-        }
-
-        // Member access chains: .appendingPathComponent, .appending(path:/.component:)
-        if let memberAccess = expr.as(FunctionCallExprSyntax.self)?.calledExpression
-            .as(MemberAccessExprSyntax.self) {
-            let member = memberAccess.declName.baseName.text
-            if member == "appendingPathComponent" || member == "appendingPathExtension"
-                || member == "appending" || member == "appendingPath" {
-                return true
-            }
-        }
-
-        // Bundle.main.url(...) / Bundle.main.path(...)
-        if text.contains("Bundle.main") || text.contains("Bundle(") {
-            return true
-        }
-
-        let lowerText = text.lowercased()
-
-        // Variable names suggesting local file paths
-        let localHints = ["file", "path", "cache", "temp", "directory", "folder", "config"]
-        for hint in localHints where lowerText.contains(hint) {
-            return true
-        }
-
-        // Variable names with explicit network signals — flag these
-        let networkHints = [
-            "remote", "endpoint", "api", "server", "network",
-            "http", "web", "download", "request", "host",
-        ]
-        for hint in networkHints where lowerText.contains(hint) {
-            return false
-        }
-
-        // Ambiguous variable name (e.g. plain `url`, `manifestURL`, `coverageReport`):
-        // without data-flow analysis we can't determine the URL scheme, so default to
-        // local to avoid false positives.
-        return true
     }
 
     /// Checks URLSession.dataTask calls for proper error handling
