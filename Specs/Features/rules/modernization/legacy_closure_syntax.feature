@@ -34,13 +34,45 @@ Feature: Legacy Closure Syntax
       When the file is checked for "Legacy Closure Syntax"
       Then nothing is reported
 
-    # Without them the compiler can't tell what [:] holds.
-    @wip @issue:371
+    # The compiler can tell what [:] holds from one simple statement, but not from a loop.
     Scenario: Types that give an empty dictionary its type
       Given the Swift file:
         """swift
         let counts = words.reduce(into: [:]) { (result: inout [String: Int], word: String) in
-            result[word, default: 0] += 1
+            for letter in word {
+                result[String(letter), default: 0] += 1
+            }
+        }
+        """
+      When the file is checked for "Legacy Closure Syntax"
+      Then nothing is reported
+
+    # Without them the numbers are integers, and 1 / 2 is 0.
+    Scenario: Types that decide what a literal is
+      Given the Swift file:
+        """swift
+        let halves = [1, 2].map { (value: Double) in value / 2 }
+        let total = words.reduce(0) { (sum: Double, word: String) in sum + 1 }
+        """
+      When the file is checked for "Legacy Closure Syntax"
+      Then nothing is reported
+
+    Scenario: A closure of more than ten statements, most of them in a loop
+      Given the Swift file:
+        """swift
+        orders.forEach { (order: Order) in
+            for item in order.items {
+                let price = item.price
+                let quantity = item.quantity
+                let subtotal = price * quantity
+                let discount = subtotal * item.discount
+                let net = subtotal - discount
+                let tax = net * item.taxRate
+                let gross = net + tax
+                ledger.add(net)
+                ledger.addTax(tax)
+                print(gross)
+            }
         }
         """
       When the file is checked for "Legacy Closure Syntax"

@@ -15,8 +15,8 @@ struct LegacyClosureSyntax: PatternRegistrarProtocol {
             severity: .info,
             category: .modernization,
             messageTemplate: "Closure parameter types can be inferred",
-            suggestion: "Remove explicit type annotations and let Swift "
-                + "infer them from context.",
+            suggestion: "Remove the types from the closure's parameters and let Swift infer them. "
+                + "Keep its return type if the body needs it.",
             description: "Detects closures with explicit parameter types in "
                 + "contexts where types are inferrable. Disabled by default."
         )
