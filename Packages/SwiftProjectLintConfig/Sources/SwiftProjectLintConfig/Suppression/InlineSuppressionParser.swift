@@ -10,7 +10,7 @@ public struct SuppressionDirective: Sendable {
         case disable
         /// Re-enables rule(s) that were previously disabled.
         case enable
-        /// Disables rule(s) for the next line of code only. Blank and `//` lines are skipped.
+        /// Disables rule(s) for the next line of code only. Blank lines and comments are skipped.
         case disableNext
         /// Disables rule(s) for this line only.
         case disableThis
@@ -30,6 +30,11 @@ public struct SuppressionDirective: Sendable {
     public let unrecognizedNames: [String]
     /// 1-based line number of the comment in the source file.
     public let line: Int
+    /// 1-based line on which the next code after the comment starts, which `disable:next` covers.
+    ///
+    /// Blank lines and comments of every kind, doc comments included, are not code. When nothing else
+    /// follows, this is the last line of the file, on which rules report a comment that ends it.
+    public let nextCodeLine: Int
 
     /// Whether this directive targets every rule — true only when it named no
     /// rules at all, which is the documented spelling of "suppress everything".
@@ -97,7 +102,8 @@ public enum InlineSuppressionParser {
             kind: kind,
             rules: parsed.rules,
             unrecognizedNames: parsed.unrecognized,
-            line: comment.line
+            line: comment.line,
+            nextCodeLine: comment.nextCodeLine
         )
     }
 

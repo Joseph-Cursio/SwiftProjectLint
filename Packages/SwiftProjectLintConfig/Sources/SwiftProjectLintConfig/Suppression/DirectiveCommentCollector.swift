@@ -9,6 +9,9 @@ struct DirectiveComment {
     let line: Int
     /// Whether anything but whitespace, a block comment included, comes before it on its line.
     let followsCode: Bool
+    /// 1-based line on which the next code after the comment starts: that of the next token, or of
+    /// the end of the file when only comments follow.
+    var nextCodeLine: Int
 }
 
 /// Collects the `// swiftprojectlint:` comments of a file, in source order.
@@ -21,6 +24,8 @@ final class DirectiveCommentCollector: SyntaxVisitor {
     private let converter: SourceLocationConverter
     /// Whether the line reached so far has something other than whitespace on it.
     private var lineHasContent = false
+    /// How many of `comments` have their `nextCodeLine`. The rest are waiting for the next token.
+    private var settledCount = 0
 
     init(tree: SourceFileSyntax) {
         converter = SourceLocationConverter(fileName: "", tree: tree)
@@ -31,6 +36,7 @@ final class DirectiveCommentCollector: SyntaxVisitor {
     override func visit(_ token: TokenSyntax) -> SyntaxVisitorContinueKind {
         read(token.leadingTrivia, from: token.position)
         if token.text.isEmpty == false { lineHasContent = true }
+        settleNextCodeLine(at: token.positionAfterSkippingLeadingTrivia)
         read(token.trailingTrivia, from: token.endPositionBeforeTrailingTrivia)
         return .skipChildren
     }
@@ -56,12 +62,27 @@ final class DirectiveCommentCollector: SyntaxVisitor {
         }
     }
 
+    /// Gives the comments that are waiting for the next token the line of `position`, where it starts.
+    ///
+    /// The end of the file is a token too. A rule that reports a comment uses the line of the token
+    /// below it, so this is the line that covers a last comment.
+    private func settleNextCodeLine(at position: AbsolutePosition) {
+        guard settledCount < comments.count else { return }
+        let line = converter.location(for: position).line
+        for index in settledCount..<comments.count {
+            comments[index].nextCodeLine = line
+        }
+        settledCount = comments.count
+    }
+
     private func record(_ text: String, at position: AbsolutePosition) {
         guard text.hasPrefix(InlineSuppressionParser.commentPrefix) else { return }
+        let line = converter.location(for: position).line
         comments.append(DirectiveComment(
             text: text.trimmingCharacters(in: .whitespaces),
-            line: converter.location(for: position).line,
-            followsCode: lineHasContent
+            line: line,
+            followsCode: lineHasContent,
+            nextCodeLine: line
         ))
     }
 }
