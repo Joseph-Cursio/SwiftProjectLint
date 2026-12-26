@@ -30,7 +30,7 @@ A declared product of a `.package(path:)` dependency is judged the same way when
 
 Calling a dependency unused is a claim about every file of the declaring target and about the dependency's module name, so the rule declines whenever either is in doubt:
 
-- **The declaring target has no Swift files in the run**, for example because its directory is in `excluded_paths`. If you exclude only *part* of a target, a dependency used only in the excluded files will be reported.
+- **The declaring target has no Swift files in the run**, for example because it isn't a Swift target or its files are all generated. Files left out by `excluded_paths` or `excluded_filenames` still count: their imports are read, so a dependency that only they use is not reported, and a target whose whole directory is excluded is still judged. A generated file's imports are not read, so a dependency used only there will be reported.
 - **The dependency has no Swift files in the run.** A C target's module name comes from its module map rather than its target name, so `import zlib` can be how `CZlib` is used.
 - **The dependency is an executable, plugin, system library or binary target.** A test target often depends on an executable only so that it gets built, and the other three are not imported by their target name.
 - **The dependency is a product the rule cannot see into**: a product of a remote package, of a path package outside the run, or of a local package whose product list is computed or has no product of that name.

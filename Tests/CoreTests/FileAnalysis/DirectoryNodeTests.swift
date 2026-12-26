@@ -118,7 +118,7 @@ struct DirectoryNodeTests {
         #expect(root.checkState == .mixed)
     }
 
-    @Test("recomputeAncestorStates sets parent to unchecked when all children unchecked")
+    @Test("recomputeAncestorStates sets parent to mixed when all children unchecked")
     func recomputeAncestorAllUnchecked() {
         let root = makeTree()
         let sourcesNode = root.children[0]
@@ -127,8 +127,9 @@ struct DirectoryNodeTests {
         sourcesNode.children[1].setChecked(false)
         sourcesNode.children[1].recomputeAncestorStates()
 
-        #expect(sourcesNode.checkState == .unchecked)
-        // Root has unchecked Sources and checked Tests => mixed
+        // The files directly in Sources are still linted
+        #expect(sourcesNode.checkState == .mixed)
+        // Root has mixed Sources and checked Tests => mixed
         #expect(root.checkState == .mixed)
     }
 

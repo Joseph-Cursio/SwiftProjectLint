@@ -71,7 +71,8 @@ public enum FileAnalysisUtils {
     ///
     /// - Parameters:
     ///   - path: The root directory path in which to search for Swift files.
-    ///   - excludedPaths: Path patterns to exclude (matched against relative paths).
+    ///   - excludedPaths: Path patterns to exclude, read as a rule's own `excluded_paths` are
+    ///     (`LintConfiguration.pathMatches`).
     ///   - excludedFilenames: Basenames to exclude (matched against the file name only).
     /// - Returns: An array of full file paths to `.swift` files found within the directory and its subdirectories.
     @concurrent
@@ -268,8 +269,16 @@ public enum FileAnalysisUtils {
             return true
         }
 
-        return !excludedPaths.isEmpty
-            && excludedPaths.contains { relative.value.contains($0) }
+        return excludedPaths.contains { pattern in
+            // A pattern with a * describes files. A folder that matches one by itself, as `Views` does
+            // `**/V*`, says nothing about the files in it, so each of those is asked instead.
+            if isDirectory, pattern.contains("*") { return false }
+            return LintConfiguration.pathMatches(
+                relativePath: relative.value,
+                basename: itemURL.lastPathComponent,
+                pattern: pattern
+            )
+        }
     }
 
     /// Whether `url` is a Swift file the caller asked to keep.

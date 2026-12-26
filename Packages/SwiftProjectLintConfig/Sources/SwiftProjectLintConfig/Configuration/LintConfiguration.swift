@@ -58,7 +58,7 @@ public struct LintConfiguration: Sendable {
     public let includeNestedPackages: Bool
 
     /// Per-rule configuration override.
-    public struct RuleOverride: Sendable {
+    public struct RuleOverride: Equatable, Sendable {
         public let severity: IssueSeverity?
         public let excludedPaths: [String]
 
@@ -210,35 +210,23 @@ public struct LintConfiguration: Sendable {
     public func applyOverrides(to issues: [LintIssue], projectRoot: String? = nil) -> [LintIssue] {
         guard !ruleOverrides.isEmpty else { return issues }
 
-        // Build a lookup from basename → full relative path for path matching.
-        // Issue file paths are basenames; excluded_paths patterns match relative paths.
-        var basenameToRelativePath: [String: String] = [:]
-        if let givenRoot = projectRoot {
-            let allFiles = FileAnalysisUtils.findSwiftFiles(in: givenRoot)
-            // Canonicalised so the prefix matches the paths `findSwiftFiles` returns: the enumerator
-            // spells item paths with the resolved root even when handed an unresolved one
-            // (`/var` → `/private/var` on macOS). See `ProjectRoot`.
-            let root = ProjectRoot(givenRoot)
-            for fullPath in allFiles {
-                let basename = PathString.lastComponent(of: fullPath)
-                // Not under the root: match against the absolute path, which is the widest thing a
-                // pattern can be tried on. A third fallback, and now a stated one -- the other two
-                // callers of this derivation answer differently, because an exclusion that matches
-                // too little is safer here than one that matches the wrong relative path.
-                let relative = root.relativePath(of: fullPath)?.value ?? fullPath
-                basenameToRelativePath[basename] = relative
-            }
-        }
+        // Read from disk only if a finding names its file by a bare name, which an engine run's do only for a file at
+        // the root.
+        lazy var pathsByName = projectRoot.map(Self.relativePathsByName(in:)) ?? [:]
 
         return issues.compactMap { issue in
             guard let override = ruleOverrides[issue.ruleName] else { return issue }
 
             // Check per-rule path exclusions against the relative path
             if !override.excludedPaths.isEmpty {
-                let relativePath = basenameToRelativePath[issue.filePath] ?? issue.filePath
-                let basename = PathString.lastComponent(of: relativePath)
-                let excluded = override.excludedPaths.contains { pattern in
-                    Self.pathMatches(relativePath: relativePath, basename: basename, pattern: pattern)
+                let paths = issue.filePath.contains("/")
+                    ? [issue.filePath]
+                    : Self.paths(namedBy: issue.filePath, in: pathsByName)
+                let excluded = paths.allSatisfy { path in
+                    let basename = PathString.lastComponent(of: path)
+                    return override.excludedPaths.contains { pattern in
+                        Self.pathMatches(relativePath: path, basename: basename, pattern: pattern)
+                    }
                 }
                 if excluded { return nil }
             }
@@ -280,7 +268,29 @@ public struct LintConfiguration: Sendable {
         }
     }
 
-    /// Matches a file path against an exclusion pattern.
+    /// The project's Swift files as paths from its root, by file name.
+    private static func relativePathsByName(in projectRoot: String) -> [String: [String]] {
+        // Canonicalised so the prefix matches the paths `findSwiftFiles` returns: the enumerator
+        // spells item paths with the resolved root even when handed an unresolved one
+        // (`/var` → `/private/var` on macOS). See `ProjectRoot`.
+        let root = ProjectRoot(projectRoot)
+        // Not under the root: match against the absolute path, which is the widest thing a
+        // pattern can be tried on. A third fallback, and now a stated one -- the other two
+        // callers of this derivation answer differently, because an exclusion that matches
+        // too little is safer here than one that matches the wrong relative path.
+        let paths = FileAnalysisUtils.findSwiftFiles(in: projectRoot).map { root.relativePath(of: $0)?.value ?? $0 }
+        return Dictionary(grouping: paths) { PathString.lastComponent(of: $0) }
+    }
+
+    /// The files that `name`, a path with no folder in it, may stand for: the one at the project's root when there is
+    /// one, otherwise every file of that name. A finding is left out only when all of them are, so that a shared name
+    /// never hides one in a file no pattern matches.
+    private static func paths(namedBy name: String, in pathsByName: [String: [String]]) -> [String] {
+        guard let paths = pathsByName[name], paths.contains(name) == false else { return [name] }
+        return paths
+    }
+
+    /// Matches a file path against an exclusion pattern, from the top-level `excluded_paths` or a rule's own.
     ///
     /// Supports three styles:
     /// - `**/` prefix glob: `**/*View.swift` matches any file ending in `View.swift`
@@ -290,13 +300,34 @@ public struct LintConfiguration: Sendable {
         if pattern.hasPrefix("**/") {
             // Strip **/ and match the remainder against the basename using fnmatch
             let basenamePattern = String(pattern.dropFirst(3))
-            return fnmatch(basenamePattern, basename, 0) == 0
+            return globMatches(basename, pattern: basenamePattern)
         }
         if pattern.contains("*") {
             // General glob — match against the full relative path
-            return fnmatch(pattern, relativePath, 0) == 0
+            return globMatches(relativePath, pattern: pattern)
         }
         // Simple substring match
         return relativePath.contains(pattern)
+    }
+
+    /// Whether `pattern` leaves out every file in `folder`, a path from the root ending in `/` (empty for the root).
+    ///
+    /// `Sources/*` does, as its `*` matches folders too. A `**/` pattern is asked of file names, so it says nothing
+    /// about a folder.
+    static func leavesOut(folder: String, pattern: String) -> Bool {
+        guard pattern.contains("*") else { return folder.contains(pattern) }
+        return pattern.hasSuffix("*") && pattern.hasPrefix("**/") == false && globMatches(folder, pattern: pattern)
+    }
+
+    /// `text` with what means something in a glob escaped, scalar by scalar as `fnmatch` reads it: a `*` with a
+    /// combining mark after it is another character to Swift.
+    static func globEscaped(_ text: String) -> String {
+        text.unicodeScalars.map { "*?[\\".unicodeScalars.contains($0) ? "\\\($0)" : String($0) }.joined()
+    }
+
+    /// `fnmatch` compares bytes, and a path read from disk may spell `é` as two characters where the pattern has one,
+    /// so both are put in the same form first.
+    private static func globMatches(_ path: String, pattern: String) -> Bool {
+        fnmatch(pattern.precomposedStringWithCanonicalMapping, path.precomposedStringWithCanonicalMapping, 0) == 0
     }
 }

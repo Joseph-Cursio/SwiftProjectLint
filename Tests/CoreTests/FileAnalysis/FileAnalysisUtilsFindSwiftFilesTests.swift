@@ -138,6 +138,34 @@ struct FileAnalysisUtilsFindSwiftFilesTests {
         }
     }
 
+    // MARK: - excludedPaths
+
+    /// The top-level `excluded_paths` once compared a pattern as plain text, so one with a `*` left
+    /// nothing out. A rule's own list has always read it as a glob.
+    @Test("a pattern leaves out the files a rule's own excluded_paths would", arguments: [
+        ("Tests/", ["Tests/ViewTests.swift"]),
+        ("Sources/*", ["Sources/App.swift", "Sources/Views/Home.swift", "Sources/Views/HomeView.swift"]),
+        ("*View.swift", ["Sources/Views/HomeView.swift"]),
+        ("**/Home*.swift", ["Sources/Views/Home.swift", "Sources/Views/HomeView.swift"]),
+        ("Views/*", []),
+        // These match a folder, or its path, and no file.
+        ("**/Views*", []),
+        ("*/Views", []),
+    ])
+    func excludedPathsReadsGlobs(pattern: String, leftOut: [String]) throws {
+        let files = [
+            "Sources/App.swift", "Sources/Views/Home.swift", "Sources/Views/HomeView.swift", "Tests/ViewTests.swift",
+        ]
+        try withTempDir { root in
+            for file in files { try touch(root.appendingPathComponent(file)) }
+
+            let found = FileAnalysisUtils.findSwiftFiles(in: root.path, excludedPaths: [pattern])
+
+            let missing = files.filter { file in found.contains { $0.hasSuffix("/" + file) } == false }
+            #expect(missing == leftOut)
+        }
+    }
+
     // MARK: - Basic behaviour
 
     @Test func returnsEmptyArrayForEmptyDirectory() throws {

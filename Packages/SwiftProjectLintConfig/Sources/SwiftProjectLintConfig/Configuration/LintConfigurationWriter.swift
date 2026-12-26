@@ -8,36 +8,75 @@ public enum LintConfigurationWriter {
     public static func render(_ config: LintConfiguration) -> String {
         var lines: [String] = []
 
-        // disabled_rules
         if !config.disabledRules.isEmpty {
-            lines.append("disabled_rules:")
-            for rule in config.disabledRules.map(\.rawValue).sorted() {
-                lines.append("  - \"\(rule)\"")
-            }
-            lines.append("")
+            lines += listLines("disabled_rules", config.disabledRules.map(\.rawValue).sorted()) + [""]
         }
-
-        // enabled_only
         if let enabledOnly = config.enabledOnlyRules {
-            lines.append("enabled_only:")
-            for rule in enabledOnly.map(\.rawValue).sorted() {
-                lines.append("  - \"\(rule)\"")
-            }
-            lines.append("")
+            lines += listLines("enabled_only", enabledOnly.map(\.rawValue).sorted()) + [""]
         }
-
-        // excluded_paths
         if !config.excludedPaths.isEmpty {
-            lines.append("excluded_paths:")
-            for exclusion in config.excludedPaths {
-                lines.append("  - \"\(exclusion)\"")
-            }
-            lines.append("")
+            lines += listLines("excluded_paths", config.excludedPaths) + [""]
         }
-
-        lines.append(contentsOf: ruleOverrideLines(config.ruleOverrides))
+        if !config.excludedFilenames.isEmpty {
+            lines += listLines("excluded_filenames", config.excludedFilenames) + [""]
+        }
+        if config.includeNestedPackages {
+            lines += ["include_nested_packages: true", ""]
+        }
+        if let frameworks = config.enabledFrameworkAllowlists {
+            lines += listLines("enabled_framework_allowlists", frameworks.sorted()) + [""]
+        }
+        lines += layerLines(config.architecturalLayers)
+        lines += ruleOverrideLines(config.ruleOverrides)
 
         return lines.joined(separator: "\n")
+    }
+
+    /// `key` with `values` below it. An empty list is written as `[]`: a key with nothing after it is null, which the
+    /// loader reads as no list at all, and for some keys the two mean opposite things.
+    private static func listLines(_ key: String, _ values: [String], indent: String = "") -> [String] {
+        guard !values.isEmpty else { return ["\(indent)\(key): []"] }
+        return ["\(indent)\(key):"] + values.map { "\(indent)  - \(quoted($0))" }
+    }
+
+    private static func layerLines(_ layers: [LayerPolicy]) -> [String] {
+        guard !layers.isEmpty else { return [] }
+        var lines = ["architectural_layers:"]
+        for layer in layers.sorted(by: { $0.name < $1.name }) {
+            lines.append("  \(quoted(layer.name)):")
+            lines += listLines("paths", layer.paths, indent: "    ")
+            if !layer.forbiddenImports.isEmpty {
+                lines += listLines("forbidden_imports", layer.forbiddenImports.sorted(), indent: "    ")
+            }
+            if !layer.forbiddenTypes.isEmpty {
+                lines += listLines("forbidden_types", layer.forbiddenTypes.sorted(), indent: "    ")
+            }
+            if let allowedImports = layer.allowedImports {
+                lines += listLines("allowed_imports", allowedImports.sorted(), indent: "    ")
+            }
+            if let mayDependOn = layer.mayDependOn {
+                lines += listLines("may_depend_on", mayDependOn.sorted(), indent: "    ")
+            }
+        }
+        return lines + [""]
+    }
+
+    /// `text` as a double-quoted YAML string. One character that YAML doesn't allow in it would make the whole file
+    /// unreadable, so each of those is written as its number.
+    private static func quoted(_ text: String) -> String {
+        let escaped = text.unicodeScalars.map { scalar -> String in
+            switch scalar.value {
+            case 0x22, 0x5C:
+                return "\\\(scalar)"
+
+            case 0...0x1F, 0x7F...0x9F, 0x2028, 0x2029, 0xFEFF, 0xFFFE, 0xFFFF:
+                return "\\u" + String(format: "%04X", scalar.value)
+
+            default:
+                return String(scalar)
+            }
+        }
+        return "\"\(escaped.joined())\""
     }
 
     static func ruleOverrideLines(
@@ -50,15 +89,12 @@ public enum LintConfigurationWriter {
             let hasPaths = !override.excludedPaths.isEmpty
             guard hasSeverity || hasPaths else { continue }
 
-            lines.append("  \"\(rule.rawValue)\":")
+            lines.append("  \(quoted(rule.rawValue)):")
             if let severity = override.severity {
                 lines.append("    severity: \(severityString(severity))")
             }
-            if !override.excludedPaths.isEmpty {
-                lines.append("    excluded_paths:")
-                for exclusion in override.excludedPaths {
-                    lines.append("      - \"\(exclusion)\"")
-                }
+            if hasPaths {
+                lines += listLines("excluded_paths", override.excludedPaths, indent: "    ")
             }
         }
         lines.append("")
