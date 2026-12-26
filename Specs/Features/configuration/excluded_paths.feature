@@ -64,6 +64,27 @@ Feature: Leaving files out with excluded_paths
         | Sources/Views/HomeView.swift      |
         | Sources/Views/HomeViewModel.swift |
 
+    # A file at the top of the project was once taken for one of the same name in a folder.
+    Scenario: Files that share a name are told apart
+      Given a project with a force try in each of these files:
+        | App.swift           |
+        | HomeView.swift      |
+        | HomeViewModel.swift |
+      And the configuration file:
+        """yaml
+        rules:
+          "Force Try":
+            excluded_paths:
+              - "Sources/"
+        """
+      When the project is linted
+      Then force tries are reported in these files:
+        | App.swift                |
+        | HomeView.swift           |
+        | HomeViewModel.swift      |
+        | Tests/AppTests.swift     |
+        | UITests/LoginTests.swift |
+
   Rule: In a rule's own excluded_paths, a pattern with a * must match the whole path
 
     Scenario: The * matches folders as well as names

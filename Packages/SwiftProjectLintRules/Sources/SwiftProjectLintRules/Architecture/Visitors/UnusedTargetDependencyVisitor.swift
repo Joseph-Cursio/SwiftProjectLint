@@ -32,7 +32,8 @@ private final class ExternalMacroModuleCollector: SyntaxVisitor {
 /// **Only a dependency the rule can see is judged.** Unused-ness is a claim about every file of the
 /// importing target and about the dependency's module name, so the rule declines when either is in
 /// doubt:
-/// - The importing target has no Swift files in the run (excluded, or not a Swift target).
+/// - The importing target has no Swift files in the run: it is not a Swift target, or they are all generated. Files
+///   under `excluded_paths` are in the run, as evidence only.
 /// - The dependency has no Swift files in the run. A C target's module name comes from its module
 ///   map, not its target name, so `import zlib` can be how `CZlib` is used.
 /// - The dependency is an executable, plugin, system library or binary target. A test target can
