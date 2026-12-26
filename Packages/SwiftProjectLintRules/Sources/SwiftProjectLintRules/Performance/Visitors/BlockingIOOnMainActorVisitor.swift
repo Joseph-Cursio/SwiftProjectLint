@@ -32,7 +32,7 @@ final class BlockingIOOnMainActorVisitor: CrossFileVisitorBase, CrossFilePattern
         guard Self.isExempt(path) == false else { return .skipChildren }
         walkedFiles.append((path, node))
         table.collect(from: node, defaultsToMainActor: isDefaultMainActorSource(path))
-        callbacks.collect(from: node)
+        callbacks.collect(from: node, defaultsToMainActor: isDefaultMainActorSource(path))
         return .skipChildren
     }
 

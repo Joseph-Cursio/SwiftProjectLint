@@ -85,10 +85,12 @@ func testServer() throws {
   view, what `setUp()` or the test itself assigns to `sut`. A helper that wraps a view counts for the view
   that this test gives it. A helper that hosts a view is reported when any caller in the file gives it a
   trapping one. Two declarations of one name are both followed, so a safe test can still be reported.
-- **A view built outside the file counts every view the file names.** When the hosted value comes from
-  `makeSubject()`, `Fixtures.makeSubject()` or `fixtures.makeSubject()` in another file, or from a base
-  class, the rule can't tell which view it is, so a test file that names a trapping view anywhere has that
-  test reported.
+- **When the file doesn't show which view is hosted, every view that the file names counts.** So a test
+  file that names a trapping view anywhere has that test reported. It happens when the value comes from
+  `makeSubject()`, `Fixtures.makeSubject()` or `fixtures.makeSubject()` in another file, from a base class,
+  from a property such as `fixture.screen` that the file doesn't declare, or from a form that the rule
+  doesn't read, such as `prepare(&sut)` or a closure's parameter. A declared type that names the view, as
+  in `var sut: SafeView!`, is enough.
   - A method called on a value is taken for such a helper by its name: one that starts with `make`,
     `build` or `create`, ends in `view`, or is `sut` or `subject`. Any other is taken for a modifier.
   - What a view is constructed with isn't checked, except for `AnyView` and SwiftUI's containers. So

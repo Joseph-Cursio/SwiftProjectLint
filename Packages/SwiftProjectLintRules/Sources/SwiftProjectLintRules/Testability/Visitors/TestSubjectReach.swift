@@ -4,8 +4,8 @@ import SwiftSyntax
 /// types of the file that it uses, at any depth, and those of the expressions that build the view it hosts.
 ///
 /// It tells which view a test hosts, when a helper builds the view, without taking every other test's view for it.
-/// Following is by name, so it can reach too much. When the file doesn't show where the hosted view comes from, every
-/// name in the file counts.
+/// Following is by name, so it can reach too much. Whenever the file doesn't show where the hosted view comes from, or
+/// shows it in a form that isn't read here, every name in the file counts.
 final class TestSubjectReach {
 
     private let file: Syntax
@@ -38,16 +38,26 @@ final class TestSubjectReach {
 
     // MARK: - Where the hosted view comes from
 
+    /// More steps than this, and the file is taken not to show where the view comes from. Helpers that call each other
+    /// many times over can lead anywhere.
+    private static let maximumSteps = 2_000
+
     /// A call that was followed into a function, and where it was made.
     private final class Frame {
         let call: FunctionCallExprSyntax
         let function: Syntax?
         let caller: Frame?
+        /// This call, and those that led to it.
+        let path: [SyntaxIdentifier]
 
-        init(call: FunctionCallExprSyntax, from origin: Origin) {
+        /// Nil for a call that is already being followed: a function that calls itself.
+        init?(call: FunctionCallExprSyntax, from origin: Origin) {
+            let outer = origin.frame?.path ?? []
+            guard outer.contains(call.id) == false else { return nil }
             self.call = call
             function = origin.function
             caller = origin.frame
+            path = outer + [call.id]
         }
     }
 
@@ -59,28 +69,45 @@ final class TestSubjectReach {
         var frame: Frame?
         /// Whether it sets a part of the view, which says less about which view it is.
         var isPart = false
+
+        /// Whether it tells what `name` is: `nil` and `AnyView(name.padding())` don't.
+        func tells(_ name: String) -> Bool {
+            guard isPart == false, expression.is(NilLiteralExprSyntax.self) == false else { return false }
+            return ViewExpressionSource.sources(of: expression).allSatisfy { source in
+                switch source {
+                case .type, .unknown: true
+                case .name(let other, _), .member(let other, _): other != name
+                }
+            }
+        }
     }
 
     private struct Visit: Hashable {
         let expression: SyntaxIdentifier
-        let call: SyntaxIdentifier?
+        let path: [SyntaxIdentifier]
         let isPart: Bool
     }
 
-    /// The expressions that the hosted view is built from, or nil when one of them is in another file.
+    /// The expressions that the hosted view is built from, or nil when the file doesn't show it.
     private func expressionsBuildingSubject(of test: FunctionDeclSyntax) -> [Syntax]? {
         var pending = locals(in: Syntax(test)).hosted.map { Origin(expression: $0, function: Syntax(test)) }
         var visited: Set<Visit> = []
         var result: [Syntax] = []
         while let origin = pending.popLast() {
-            let visit = Visit(expression: origin.expression.id, call: origin.frame?.call.id, isPart: origin.isPart)
+            let visit = Visit(
+                expression: origin.expression.id, path: origin.frame?.path ?? [], isPart: origin.isPart
+            )
             guard visited.insert(visit).inserted else { continue }
+            guard visited.count <= Self.maximumSteps else { return nil }
             result.append(Syntax(origin.expression))
             for source in ViewExpressionSource.sources(of: origin.expression) {
                 let found: [Origin]?
                 switch source {
                 case .type:
                     continue
+
+                case .unknown:
+                    found = nil
 
                 case let .member(name, call):
                     found = memberOrigins(of: name, calledBy: call, from: origin, judging: test)
@@ -109,26 +136,17 @@ final class TestSubjectReach {
         from origin: Origin,
         judging test: FunctionDeclSyntax
     ) -> [Origin]? {
-        let local = origin.function.flatMap { locals(in: $0).values[name] }
-        let own = (local ?? []).map {
+        let own = (origin.function.flatMap { locals(in: $0).values[name] } ?? []).map {
             Origin(expression: $0.expression, function: origin.function, frame: origin.frame, isPart: $0.isPart)
         }
+        if own.contains(where: { $0.tells(name) }) { return own }
         // `let view = view.padding()` starts from the `view` outside.
-        let namesItself = own.contains { value in
-            ViewExpressionSource.sources(of: value.expression).contains {
-                if case .name(name, _) = $0 { true } else { false }
-            }
-        }
-        let isSet = own.contains { $0.isPart == false }
-        if isSet, namesItself == false { return own }
         let outer: [Origin]? = if let function = origin.function, let parameter = Self.parameter(name, of: function) {
             arguments(for: parameter, of: function, frame: origin.frame)
         } else {
             memberOrigins(of: name, calledBy: call, from: origin, judging: test)
         }
-        // A name that only a closure, a loop or a pattern binds has no value to follow.
-        guard let outer else { return local == nil || namesItself ? nil : own }
-        return own + outer
+        return outer.map { own + $0 }
     }
 
     private func memberOrigins(
@@ -138,65 +156,92 @@ final class TestSubjectReach {
         judging test: FunctionDeclSyntax
     ) -> [Origin]? {
         let assigned = assignments(to: name, seenFrom: origin.function, judging: Syntax(test))
-        guard let declared = declarations.named[name] else { return assigned.isEmpty ? nil : assigned }
-        let frame = call.map { Frame(call: $0, from: origin) }
-        return declared.flatMap { origins(declaredBy: $0, frame: frame) } + assigned
+        let frame = call.flatMap { Frame(call: $0, from: origin) }
+        if call != nil, frame == nil { return [] }
+        let declared = (declarations.named[name] ?? []).compactMap { origins(declaredBy: $0, frame: frame) }
+        // `var sut: AnyView!` alone tells nothing.
+        guard declared.isEmpty == false || assigned.contains(where: { $0.tells(name) }) else { return nil }
+        return declared.flatMap(\.self) + assigned
     }
 
-    /// What a function returns, or a property's value.
-    private func origins(declaredBy node: Syntax, frame: Frame?) -> [Origin] {
+    /// What a function returns, or a property's value. Empty when its type alone tells which view it is, and nil when
+    /// nothing does.
+    private func origins(declaredBy node: Syntax, frame: Frame?) -> [Origin]? {
+        let type: TypeSyntax?
+        var results: [ExprSyntax] = []
+        var initial: [Origin] = []
         if let function = node.as(FunctionDeclSyntax.self) {
-            return ViewExpressionSource.results(of: function.body?.statements)
-                .map { Origin(expression: $0, function: node, frame: frame) }
+            type = function.signature.returnClause?.type
+            results = ViewExpressionSource.results(of: function.body?.statements)
+        } else if let binding = node.as(PatternBindingSyntax.self) {
+            type = binding.typeAnnotation?.type
+            if let value = binding.initializer?.value, value.is(NilLiteralExprSyntax.self) == false {
+                initial = [Origin(expression: value, function: node)]
+            }
+            results = Self.results(of: binding.accessorBlock)
+        } else {
+            return []
         }
-        guard let binding = node.as(PatternBindingSyntax.self) else { return [] }
-        let initial = [binding.initializer?.value].compactMap(\.self).map { Origin(expression: $0, function: nil) }
-        switch binding.accessorBlock?.accessors {
-        case .getter(let statements):
-            return initial + ViewExpressionSource.results(of: statements).map { Origin(expression: $0, function: node) }
+        if ViewExpressionSource.isConcreteView(type) { return [] }
+        let all = initial + results.map { Origin(expression: $0, function: node, frame: frame) }
+        return all.isEmpty ? nil : all
+    }
 
-        case .accessors(let list):
-            return initial + list.flatMap { ViewExpressionSource.results(of: $0.body?.statements) }
-                .map { Origin(expression: $0, function: node) }
-
-        case nil:
-            return initial
+    private static func results(of accessors: AccessorBlockSyntax?) -> [ExprSyntax] {
+        switch accessors?.accessors {
+        case .getter(let statements): ViewExpressionSource.results(of: statements)
+        case .accessors(let list): list.flatMap { ViewExpressionSource.results(of: $0.body?.statements) }
+        case nil: []
         }
     }
 
     /// What is assigned to a variable declared outside `function`. A test that sets it hosts what it set, and what
     /// another test set is nothing to it. A helper that hosts the variable hosts what any test set.
     private func assignments(to name: String, seenFrom function: Syntax?, judging test: Syntax) -> [Origin] {
-        var relevant = declarations.assignments[name] ?? []
-        if Self.isTest(test) {
-            let own = relevant.filter { $0.function?.id == test.id || $0.function?.id == function?.id }
-            let isSet = own.contains { $0.value.isPart == false }
-            relevant = isSet ? own : own + relevant.filter { $0.function.map(Self.isTest) != true }
-        }
-        return relevant.map {
+        let all = (declarations.assignments[name] ?? []).map {
             Origin(expression: $0.value.expression, function: $0.function, isPart: $0.value.isPart)
         }
+        guard Self.isTest(test) else { return all }
+        let own = all.filter { $0.function?.id == test.id || $0.function?.id == function?.id }
+        if own.contains(where: { $0.tells(name) }) { return own }
+        return own + all.filter { $0.function.map(Self.isTest) != true && $0.function?.id != function?.id }
     }
 
-    /// What is passed for a parameter: by the call that led here, or else by every call in the file. Nil when there is
-    /// no call. A parameterized test's arguments are in its own `@Test`, which counts as part of the test.
+    /// What is passed for a parameter: by the call that led here, or else by every call in the file, or by `@Test`. Nil
+    /// when there is none.
     private func arguments(
         for parameter: FunctionParameterSyntax,
         of function: Syntax,
         frame: Frame?
     ) -> [Origin]? {
         if let frame {
-            return Self.arguments(for: parameter, in: frame.call).map {
+            let passed = Self.arguments(for: parameter, in: frame.call).map {
                 Origin(expression: $0, function: frame.function, frame: frame.caller)
             }
+            return passed.isEmpty ? nil : passed
         }
-        guard let name = function.as(FunctionDeclSyntax.self)?.name.text else { return [] }
-        if Self.isTest(function) { return [] }
-        return declarations.calls[name]?.flatMap { call in
-            Self.arguments(for: parameter, in: call.expression).map {
-                Origin(expression: $0, function: call.function)
+        guard let declaration = function.as(FunctionDeclSyntax.self) else { return nil }
+        // `views.forEach(check)` passes something too.
+        if declarations.namesPassedOn.contains(declaration.name.text) { return nil }
+        let passed = if let values = Self.testArguments(of: declaration) {
+            values.map { Origin(expression: $0, function: nil) }
+        } else {
+            (declarations.calls[declaration.name.text] ?? []).flatMap { call in
+                Self.arguments(for: parameter, in: call.expression).map {
+                    Origin(expression: $0, function: call.function)
+                }
             }
         }
+        return passed.isEmpty ? nil : passed
+    }
+
+    /// `views` for `@Test("name", arguments: views)`, or nil without a `@Test`.
+    private static func testArguments(of function: FunctionDeclSyntax) -> [ExprSyntax]? {
+        let attribute = function.attributes.lazy.compactMap { $0.as(AttributeSyntax.self) }
+            .first { $0.attributeName.trimmedDescription == "Test" }
+        guard let attribute else { return nil }
+        guard case .argumentList(let list) = attribute.arguments else { return [] }
+        return list.drop { $0.label?.text != "arguments" }.map(\.expression)
     }
 
     private static func arguments(

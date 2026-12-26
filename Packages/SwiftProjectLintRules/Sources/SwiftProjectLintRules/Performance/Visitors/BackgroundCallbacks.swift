@@ -4,14 +4,62 @@ import SwiftSyntax
 private final class CallbackDeclarationCollector: SyntaxVisitor {
     private(set) var declarations: [CallbackDeclaration] = []
     private(set) var aliases: [String: [TypeSyntax]] = [:]
+    private(set) var actors = ActorNames()
+    /// `queue` for `let queue = DispatchQueue.main` and for the parameter `queue: DispatchQueue = .main`, which often
+    /// sets a property of that name.
+    private(set) var mainQueues: Set<String> = []
+    private let defaultsToMainActor: Bool
+
+    init(defaultsToMainActor: Bool) {
+        self.defaultsToMainActor = defaultsToMainActor
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: PatternBindingSyntax) -> SyntaxVisitorContinueKind {
+        if let name = node.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+           let value = node.initializer?.value, CallbackDeclaration.namesMainQueue(value) {
+            mainQueues.insert(name)
+        }
+        return .visitChildren
+    }
+
+    override func visit(_ node: FunctionParameterSyntax) -> SyntaxVisitorContinueKind {
+        if let value = node.defaultValue?.value, CallbackDeclaration.namesMainQueue(value) {
+            mainQueues.insert((node.secondName ?? node.firstName).text)
+        }
+        return .visitChildren
+    }
+
+    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
+        record(node.name.text, node.attributes)
+        actors.actors.insert(node.name.text)
+        return .visitChildren
+    }
+
+    // A global actor needn't be an actor itself: it can be an enum with a shared one.
+    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind { record(node.name.text, node.attributes) }
+    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
+        record(node.name.text, node.attributes)
+    }
+    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
+        record(node.name.text, node.attributes)
+    }
+
+    @discardableResult
+    private func record(_ name: String, _ attributes: AttributeListSyntax) -> SyntaxVisitorContinueKind {
+        if MainActorTypeTable.hasAttribute(attributes, named: "globalActor") { actors.globalActors.insert(name) }
+        return .visitChildren
+    }
 
     override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        declarations.append(CallbackDeclaration(node))
+        declarations.append(CallbackDeclaration(node, defaultsToMainActor: defaultsToMainActor))
         return .visitChildren
     }
 
     override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        if let declaration = CallbackDeclaration(node) { declarations.append(declaration) }
+        if let declaration = CallbackDeclaration(node, defaultsToMainActor: defaultsToMainActor) {
+            declarations.append(declaration)
+        }
         return .visitChildren
     }
 
@@ -42,11 +90,13 @@ struct BackgroundCallbacks {
 
     /// Names that the standard library, SwiftUI and Combine give to functions that run their closure where they are
     /// called, or on the main actor. A project's function with one of these names doesn't speak for them.
-    private static let inPlaceMethods: Set<String> = [
+    static let inPlaceMethods: Set<String> = [
         // Sequences and collections
         "allSatisfy", "compactMap", "compactMapValues", "contains", "drop", "filter", "first", "firstIndex", "flatMap",
         "forEach", "last", "lastIndex", "map", "mapValues", "max", "min", "partition", "prefix", "reduce", "removeAll",
         "sort", "sorted",
+        // Locks and queues that the caller waits for
+        "sync", "withLock",
         // SwiftUI
         "alert", "background", "onAppear", "onChange", "onDisappear", "onDrop", "onOpenURL", "onReceive", "onSubmit",
         "onTapGesture", "overlay", "refreshable", "sheet", "task", "toolbar", "withAnimation",
@@ -61,12 +111,17 @@ struct BackgroundCallbacks {
     private struct ClosureType {
         let attributes: Set<String>
         let isEscaping: Bool
+        let isAsync: Bool
+        /// Whether the function's body shows that it calls the closure on the main actor.
+        var isCalledOnMainActor = false
 
         /// Whether a closure for it leaves the actor it is written on. One that doesn't escape runs before the call
         /// returns, on the caller's thread.
         var leavesActor: Bool {
             isEscaping && attributes.contains("Sendable")
                 && attributes.isDisjoint(with: ["MainActor", "_inheritActorContext"])
+                // An async closure leaves the main actor when it is awaited there.
+                && (isAsync || isCalledOnMainActor == false)
         }
     }
 
@@ -76,11 +131,17 @@ struct BackgroundCallbacks {
     /// Every alias of a name: `Completion` is often declared in more than one type.
     private var functionTypeAliases: [String: [TypeSyntax]] = [:]
     private var declarations: [CallbackDeclaration] = []
+    private var actors = ActorNames()
 
-    mutating func collect(from tree: SourceFileSyntax) {
-        let collector = CallbackDeclarationCollector(viewMode: .sourceAccurate)
+    mutating func collect(from tree: SourceFileSyntax, defaultsToMainActor: Bool) {
+        let collector = CallbackDeclarationCollector(defaultsToMainActor: defaultsToMainActor)
         collector.walk(tree)
-        declarations += collector.declarations
+        declarations += collector.declarations.map { declaration in
+            var declaration = declaration
+            declaration.mainQueues = collector.mainQueues
+            return declaration
+        }
+        actors.formUnion(collector.actors)
         functionTypeAliases.merge(collector.aliases, uniquingKeysWith: +)
     }
 
@@ -89,12 +150,14 @@ struct BackgroundCallbacks {
         for declaration in declarations {
             var closures: [String: [ClosureType]] = [:]
             for parameter in declaration.signature.parameterClause.parameters {
-                var attributes = Self.names(in: parameter.attributes)
-                // One that the function calls on the main actor is as good as `@MainActor`.
-                if declaration.mayCallOnMainActor(parameter, table: table) { attributes.insert("MainActor") }
-                let types = closureTypes(of: parameter.type, attributes: attributes)
+                let types = closureTypes(of: parameter.type, attributes: Self.names(in: parameter.attributes))
                 guard types.isEmpty == false else { continue }
-                closures[parameter.firstName.text, default: []] += types
+                let isOnMainActor = declaration.mayCallOnMainActor(parameter, table: table, actors: actors)
+                closures[parameter.firstName.text, default: []] += types.map { type in
+                    var type = type
+                    type.isCalledOnMainActor = isOnMainActor
+                    return type
+                }
             }
             guard closures.isEmpty == false else { continue }
             signatures[declaration.name, default: []].append(closures)
@@ -129,8 +192,13 @@ struct BackgroundCallbacks {
     private func closureTypes(
         of type: TypeSyntax, attributes: Set<String>, isEscaping: Bool = false, expanding: Set<String> = []
     ) -> [ClosureType] {
-        if type.is(FunctionTypeSyntax.self) {
-            return [ClosureType(attributes: attributes, isEscaping: isEscaping || attributes.contains("escaping"))]
+        if let function = type.as(FunctionTypeSyntax.self) {
+            let closure = ClosureType(
+                attributes: attributes,
+                isEscaping: isEscaping || attributes.contains("escaping"),
+                isAsync: function.effectSpecifiers?.asyncSpecifier != nil
+            )
+            return [closure]
         }
         if let attributed = type.as(AttributedTypeSyntax.self) {
             return closureTypes(

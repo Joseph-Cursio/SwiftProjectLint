@@ -142,7 +142,9 @@ of these have to hold:
 - The receiver starts at a property in `@State`, `@Binding`, `@AppStorage` or `@SceneStorage`, and not at
   a local or a closure's parameter of the same name.
 - That property's type isn't a class or an actor of the project's. The type is the written one, or the one
-  that the initial value constructs (`Model()`, `Model.shared`). `Recipe.samples` doesn't tell the type.
+  that the initial value constructs (`Model()`, `Model.shared`). `Recipe.samples` and
+  `Recipe.loadAll()` don't tell the type when `Recipe` is a struct. An object that a plain function makes,
+  as in `makeStore()`, is taken for a value.
 - When the type is another one of the project's, a struct or a protocol, a method called on the property
   itself is one that the project declares `mutating`. `filters.remove(tag)` isn't enough by its name;
   `filters.tags.remove(tag)` is.

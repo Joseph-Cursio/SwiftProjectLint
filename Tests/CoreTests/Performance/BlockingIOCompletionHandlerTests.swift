@@ -90,6 +90,26 @@ struct BlockingIOCompletionHandlerTests {
         "func fetch(_ id: Int, \(hopping)) { session.run { Task { @MainActor in completion(id) } } }",
         "func fetch(_ id: Int, \(hopping)) { DispatchQueue.main.async(execute: completion) }",
         "func fetch(_ id: Int, \(hopping)) { completion(id) }",
+        "func fetch(_ id: Int, \(hopping)) { group.notify(queue: .main) { completion(id) } }",
+        "func fetch(_ id: Int, \(hopping)) { center.addObserver(forName: n, queue: .main) { _ in completion(id) } }",
+        "func fetch(_ id: Int, \(hopping)) { load(id).receive(on: DispatchQueue.main).sink { completion($0) } }",
+        "func fetch(_ id: Int, queue: DispatchQueue = .main, \(hopping)) { queue.async { completion(id) } }",
+        "func fetch(_ id: Int, \(hopping)) { [id].forEach { completion($0) } }",
+        "func fetch(_ id: Int, \(hopping)) { lock.withLock { completion(id) } }",
+        "func fetch(_ id: Int, \(hopping)) { let done = completion; done(id) }",
+        "func fetch(_ id: Int, completion: (@Sendable (Int) -> Void)?) { "
+            + "if let completion = completion { completion(id) } }",
+        "func fetch(_ id: Int, completion: (@Sendable (Int) -> Void)?) { if completion != nil { completion?(id) } }",
+        "func fetch(_ id: Int, completion: (@Sendable (Int) -> Void)?) { guard let done = completion else { return }; "
+            + "DispatchQueue.main.async { done(id) } }",
+        "@MainActor final class Api { func fetch(_ id: Int, \(hopping)) { self.done = completion } }",
+        "struct Row: View { func fetch(_ id: Int, \(hopping)) -> some View { Button(\"Go\") { completion(id) } } }",
+        "@MainActor func fetch(_ id: Int, \(hopping)) { panel.begin { _ in completion(id) } }",
+        "struct Api { let queue: DispatchQueue = .main; "
+            + "func fetch(_ id: Int, \(hopping)) { session.run { self.queue.async { completion(id) } } } }",
+        "struct Api { let queue: DispatchQueue; init(queue: DispatchQueue = .main) { self.queue = queue }; "
+            + "func fetch(_ id: Int, \(hopping)) { session.run { self.queue.async { completion(id) } } } }",
+        "func fetch(_ id: Int, \(hopping)) { let main = DispatchQueue.main; main.async { completion(id) } }",
         "@MainActor func fetch(_ id: Int, \(hopping)) { Task { completion(await load(id)) } }",
         "@MainActor final class Api { func fetch(_ id: Int, \(hopping)) { Task { completion(await load(id)) } } }",
     ])
@@ -103,6 +123,16 @@ struct BlockingIOCompletionHandlerTests {
         "func fetch(_ id: Int, \(hopping)) { handlers.append(completion) }",
         "func fetch(_ id: Int, \(hopping)) { Task { completion(await load(id)) } }",
         "actor Api { func fetch(_ id: Int, \(hopping)) { completion(id) } }",
+        "@MainActor func fetch(_ id: Int, \(hopping)) { DispatchQueue.global().async { completion(id) } }",
+        "struct Api { let queue = DispatchQueue(label: \"io\"); "
+            + "func fetch(_ id: Int, \(hopping)) { queue.async { completion(id) } } }",
+        "actor Api { }; extension Api { func fetch(_ id: Int, \(hopping)) { completion(id) } }",
+        "@globalActor actor DB { }; @DB func fetch(_ id: Int, \(hopping)) { completion(id) }",
+        "@globalActor actor DB { }; @DB final class Api { func fetch(_ id: Int, \(hopping)) { completion(id) } }",
+        "func fetch(_ id: Int, completion: @escaping @Sendable (Int) async -> Void) { "
+            + "Task { @MainActor in await completion(id) } }",
+        "func fetch(_ id: Int, \(hopping)) { DispatchQueue.main.async { "
+            + "DispatchQueue.global().async { completion(id) } } }",
         "protocol Api { func fetch(_ id: Int, \(hopping)) }",
     ])
     func callsBackElsewhere(declaration: String) {

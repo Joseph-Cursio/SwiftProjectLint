@@ -120,6 +120,14 @@ struct ViewHostingSubjectReachTests {
         "let view = subject()",
         "let view = prepared",
         "let view = try XCTUnwrap(Fixtures.makeSubject())",
+        "let fixture = ScreenFixture(); let view = fixture.screen",
+        "let view = { let made = Fixtures.makeSubject(); return made }()",
+        "let render: () -> AnyView = { Fixtures.makeSubject() }; let view = render()",
+        "let screens = [\"a\": Fixtures.makeSubject()]; let view = try XCTUnwrap(screens[\"a\"])",
+        "let view = [1].map { _ in Fixtures.makeSubject() }[0]",
+        "var view = AnyView(EmptyView()); prepare(&view)",
+        "let view = GeometryReader { _ in Fixtures.makeSubject() }",
+        "let view = lazily",
         "let view = try #require(Fixtures.makeSubject())",
     ])
     func subjectFromOutside(subject: String) {
@@ -133,6 +141,7 @@ struct ViewHostingSubjectReachTests {
         let fixtures = Fixtures()
         func subject() -> some View { makeSubject() }
         var prepared: AnyView!
+        lazy var lazily: AnyView = { Fixtures.makeSubject() }()
         func setUp() { prepared = AnyView(makeSubject()) }
         """) == [4])
     }
@@ -175,6 +184,16 @@ struct ViewHostingSubjectReachTests {
         ("var view = SafeView(); view.style = styleFromAnotherFile", ""),
         ("let view = SafeView(); ViewHosting.host(view: view, size: sizeFromAnotherFile)", ""),
         ("let view = try XCTUnwrap(SafeView())", ""),
+        ("var view = AnyView(SafeView()); if dark { view = AnyView(view.padding()) }", ""),
+        ("let view = await MainActor.run { SafeView() }", ""),
+        ("let view = makeSUT()", "func makeSUT() -> AnyView { let sut = SafeView(); track(sut); return AnyView(sut) }"),
+        ("let view = typed()", "func typed() -> SafeView { makeElsewhere() }"),
+        ("for view in [SafeView(), SafeView()] { }", ""),
+        ("let view = configured", "let configured: AnyView = { let made = SafeView(); return AnyView(made) }()"),
+        ("let view = VStack(spacing: gapFromAnotherFile) { SafeView() }", ""),
+        ("let view = [1, 2].map { SafeView(id: $0) }[0]", ""),
+        ("let view = SafeView().padding() as! AnyView", ""),
+        ("let fixture = Fixture(); let view = fixture.screen", "struct Fixture { let screen = SafeView() }"),
         ("let view = themed(SafeView())", ViewHostingReach.themed),
         (
             "let view = twice(SafeView())",

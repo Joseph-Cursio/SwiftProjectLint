@@ -52,6 +52,8 @@ struct ComputedPropertyViewMutationTests {
         ("@State private var selection: Set<Int> = []", "swap(&selection, &other)"),
         ("@State private var selection: Set<Int> = []", "Self.add(1, to: &self.selection)"),
         ("@State private var recipes = Recipe.samples", "recipes.append(Recipe())"),
+        ("@State private var filters = Filters.loadAll()", "filters.append(Filters())"),
+        ("@State private var filters = Filters.samples.sorted { $0.id < $1.id }", "filters.append(Filters())"),
         // The bound name is only in the `if`'s body, or after the `guard`.
         ("@State private var pick: String?", "if let pick { print(pick) } else { pick = \"a\" }"),
         ("@State private var ids: Set<Int>?", "if let ids { print(ids) } else { ids = [] }"),
@@ -81,6 +83,10 @@ struct ComputedPropertyViewMutationTests {
         "@State private var model = Features.PickerModel()",
         "@State private var model = PickerModel<Int>()",
         "@State private var model = PickerModel.shared",
+        "@State private var model = PickerModel().loaded()",
+        "@State private var model = PickerModel.live",
+        "@State private var model = PickerModel.make()",
+        "@State private var model = PickerModel.shared.scoped(to: 1)",
         "@State private var model: any ItemStoring",
         // A struct of the project's whose `remove` isn't `mutating`.
         "@State private var model = Filters()",

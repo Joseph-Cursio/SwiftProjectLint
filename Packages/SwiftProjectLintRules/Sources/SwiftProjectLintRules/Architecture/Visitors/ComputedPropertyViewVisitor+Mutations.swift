@@ -80,27 +80,26 @@ struct StateMutations {
     /// Static members that by convention are of the type itself. `Recipe.samples` is more likely a `[Recipe]`.
     private static let sharedInstances: Set<String> = ["current", "default", "main", "shared", "standard"]
 
-    /// `Model` for `Model()`, `Model.init()`, `Feature.Model()`, `Model<Int>()`, and `Model.shared`.
+    /// `Model` for `Model()`, `Model.init()`, `Feature.Model()`, `Model<Int>()`, `Model.shared`, and what is made of
+    /// one of these, as in `Model().loaded()`. Not for `Recipe.samples` or
+    /// `Recipe.loadAll()`, when `Recipe` is a value.
     private func constructedTypeName(_ value: ExprSyntax) -> String? {
-        if let member = value.as(MemberAccessExprSyntax.self),
-           Self.sharedInstances.contains(member.declName.baseName.text) == false {
-            return nil
+        if let call = value.as(FunctionCallExprSyntax.self) {
+            return Self.namedType(call.calledExpression) ?? constructedTypeName(call.calledExpression)
         }
-        var current = value
-        while true {
-            if let call = current.as(FunctionCallExprSyntax.self) {
-                current = call.calledExpression
-            } else if let generic = current.as(GenericSpecializationExprSyntax.self) {
-                current = generic.expression
-            } else if let member = current.as(MemberAccessExprSyntax.self), let base = member.base {
-                let name = member.declName.baseName.text
-                if name.first?.isUppercase == true { return name }
-                current = base
-            } else {
-                let name = current.as(DeclReferenceExprSyntax.self)?.baseName.text
-                return name?.first?.isUppercase == true ? name : nil
-            }
-        }
+        guard let member = value.as(MemberAccessExprSyntax.self), let base = member.base else { return nil }
+        guard let type = Self.namedType(base) else { return constructedTypeName(base) }
+        let name = member.declName.baseName.text
+        // `Store.live` and `Store.make()` are likely a `Store`, since an array of objects is rarer.
+        return name == "init" || Self.sharedInstances.contains(name) || referenceTypes.contains(type) ? type : nil
+    }
+
+    /// `Model` for `Model`, `Feature.Model` and `Model<Int>`; nil for a value.
+    private static func namedType(_ expression: ExprSyntax) -> String? {
+        if let generic = expression.as(GenericSpecializationExprSyntax.self) { return namedType(generic.expression) }
+        let name = expression.as(DeclReferenceExprSyntax.self)?.baseName.text
+            ?? expression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
+        return name?.first?.isUppercase == true ? name : nil
     }
 
     // MARK: - What a property writes to

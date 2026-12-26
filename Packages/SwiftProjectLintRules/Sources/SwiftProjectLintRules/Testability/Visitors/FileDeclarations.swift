@@ -7,37 +7,56 @@ struct AssignedValue {
     let isPart: Bool
 }
 
-/// `name = value`, `self.name = value` or `name.content = value`.
+/// `name = value`, `self.name = value`, `Self.name = value` or `name.content = value`.
 struct VariableAssignment {
     let name: String
-    let isMemberOfSelf: Bool
+    /// Whether it is written after `self`, `Self` or a type.
+    let isMember: Bool
     /// More than one for an unfolded `isLive ? live : preview`.
     let values: [AssignedValue]
 
-    init?(_ sequence: SequenceExprSyntax) {
+    /// More than one for `(sut, model) = makeSubject()`.
+    static func all(in sequence: SequenceExprSyntax) -> [Self] {
         let elements = Array(sequence.elements)
-        guard elements.count >= 3, elements[1].is(AssignmentExprSyntax.self) else { return nil }
-        var target = elements[0]
-        let isWhole = target.is(DeclReferenceExprSyntax.self) || target.as(MemberAccessExprSyntax.self)?.base?
-            .as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self)
-        values = elements[2...].map { AssignedValue(expression: $0, isPart: isWhole == false) }
-        while let member = target.as(MemberAccessExprSyntax.self), let base = member.base {
-            if base.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self) {
+        guard elements.count >= 3, elements[1].is(AssignmentExprSyntax.self) else { return [] }
+        let targets = elements[0].as(TupleExprSyntax.self)?.elements.map(\.expression) ?? [elements[0]]
+        return targets.compactMap { Self(target: $0, assigned: elements[2...]) }
+    }
+
+    /// `prepare(&view)` sets it to something that isn't read here.
+    init?(_ argument: InOutExprSyntax) {
+        self.init(target: argument.expression, assigned: [ExprSyntax(argument)])
+    }
+
+    private init?(target: ExprSyntax, assigned: ArraySlice<ExprSyntax>) {
+        var current = target
+        var isPart = false
+        while let member = current.as(MemberAccessExprSyntax.self), let base = member.base {
+            if Self.isSelfOrType(base) {
                 name = member.declName.baseName.text
-                isMemberOfSelf = true
+                isMember = true
+                values = assigned.map { AssignedValue(expression: $0, isPart: isPart) }
                 return
             }
-            target = base
+            isPart = true
+            current = base.as(OptionalChainingExprSyntax.self)?.expression
+                ?? base.as(ForceUnwrapExprSyntax.self)?.expression ?? base
         }
-        guard let reference = target.as(DeclReferenceExprSyntax.self) else { return nil }
+        guard let reference = current.as(DeclReferenceExprSyntax.self) else { return nil }
         name = reference.baseName.text
-        isMemberOfSelf = false
+        isMember = false
+        values = assigned.map { AssignedValue(expression: $0, isPart: isPart) }
+    }
+
+    private static func isSelfOrType(_ expression: ExprSyntax) -> Bool {
+        guard let token = expression.as(DeclReferenceExprSyntax.self)?.baseName else { return false }
+        return token.tokenKind == .keyword(.self) || token.text.first?.isUppercase == true
     }
 }
 
 /// A function's locals, with what each is set to, and the views that the function hosts.
 final class LocalValues: SyntaxVisitor {
-    /// Empty for a name that a closure, a loop or a pattern binds.
+    /// Empty for a name that a closure's parameter or a pattern binds.
     private(set) var values: [String: [AssignedValue]] = [:]
     private(set) var hosted: [ExprSyntax] = []
     private let function: Syntax
@@ -62,7 +81,9 @@ final class LocalValues: SyntaxVisitor {
         }
         let initializer = parent?.as(PatternBindingSyntax.self)?.initializer
             ?? parent?.as(OptionalBindingConditionSyntax.self)?.initializer
-        values[node.identifier.text, default: []] += [initializer?.value].compactMap(\.self).map {
+        // A loop's variable is one of the elements.
+        let value = initializer?.value ?? parent?.as(ForStmtSyntax.self)?.sequence
+        values[node.identifier.text, default: []] += [value].compactMap(\.self).map {
             AssignedValue(expression: $0, isPart: false)
         }
         return .visitChildren
@@ -97,7 +118,13 @@ final class LocalValues: SyntaxVisitor {
     }
 
     override func visitPost(_ node: SequenceExprSyntax) {
-        if let assignment = VariableAssignment(node), assignment.isMemberOfSelf == false {
+        for assignment in VariableAssignment.all(in: node) where assignment.isMember == false {
+            values[assignment.name]? += assignment.values
+        }
+    }
+
+    override func visitPost(_ node: InOutExprSyntax) {
+        if let assignment = VariableAssignment(node), assignment.isMember == false {
             values[assignment.name]? += assignment.values
         }
     }
@@ -134,6 +161,8 @@ final class FileDeclarations: SyntaxVisitor {
     private(set) var assignments: [String: [Assignment]] = [:]
     /// By the function's name.
     private(set) var calls: [String: [Call]] = [:]
+    /// Names used without a call.
+    private(set) var namesPassedOn: Set<String> = []
     /// The outermost function, initializer or computed property around the current node, and its locals.
     private var function: (node: Syntax, locals: Set<String>)?
 
@@ -193,11 +222,27 @@ final class FileDeclarations: SyntaxVisitor {
     override func visitPost(_ node: PatternBindingSyntax) { leave(node) }
 
     override func visit(_ node: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
-        if let assignment = VariableAssignment(node),
-           assignment.isMemberOfSelf || function?.locals.contains(assignment.name) != true {
-            assignments[assignment.name, default: []] += assignment.values.map {
-                Assignment(value: $0, function: function?.node)
-            }
+        VariableAssignment.all(in: node).forEach(record)
+        return .visitChildren
+    }
+
+    override func visit(_ node: InOutExprSyntax) -> SyntaxVisitorContinueKind {
+        if let assignment = VariableAssignment(node) { record(assignment) }
+        return .visitChildren
+    }
+
+    private func record(_ assignment: VariableAssignment) {
+        guard assignment.isMember || function?.locals.contains(assignment.name) != true else { return }
+        assignments[assignment.name, default: []] += assignment.values.map {
+            Assignment(value: $0, function: function?.node)
+        }
+    }
+
+    override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+        let access = node.parent?.as(MemberAccessExprSyntax.self).flatMap { $0.declName.id == node.id ? $0 : nil }
+        let expression = access.map { ExprSyntax($0) } ?? ExprSyntax(node)
+        if expression.parent?.as(FunctionCallExprSyntax.self)?.calledExpression.id != expression.id {
+            namesPassedOn.insert(node.baseName.text)
         }
         return .visitChildren
     }
