@@ -109,10 +109,21 @@ file of the run in three passes, then reports from it.
 
 #### Known limitations
 
-- **An inferred local from an unknown expression is invisible.** `let s = registry.lookup()`,
-  where `lookup` is not a project function returning the protocol, is not a client, so a call
-  through `s` is missed and the requirement it calls can be reported. A type annotation on the
-  local makes it a client.
+- **A value of unknown type may hide an unused requirement.** `let s = registry.lookup()`, where nothing
+  in the run declares `registry`, may be of any protocol. So `s.save(order)` keeps every requirement that
+  it matches, by name and argument labels, from being reported. This covers variables and properties
+  without a type annotation.
+  - The same goes for what a member of a framework or a package gives, even on a value of a known type:
+    in `let task = session.start(); task.cancel()`, only the package knows the type of `task`. A few
+    common ones are known, such as Core Data's `viewContext` and an encoder's `encode`.
+  - `count`, `first`, `indices`, `isEmpty`, `last` and a subscript don't count, since a value of unknown
+    type that has one is nearly always a collection.
+- **Some values of unknown type aren't followed**, so a requirement used only through one is still
+  reported. Examples are a call straight on the value (`registry.lookup().save(order)`), a closure's
+  parameter without a type (`registry.withStore { $0.save(order) }`), a `for` or `case` variable, a stored
+  tuple, and a property that a wrapper fills (`@Injected var s`). A type annotation makes the value a client.
+- **`container.resolve()` on a value of a known type goes by the name `resolve`.** When any type in the run
+  declares a function or property of that name, the result is taken to be of a declared type.
 - **Name resolution can merge namesakes.** Two protocols of one name, or a property `store` on two
   types, are credited together. That only ever suppresses a finding.
 - **The run must hold every client.** Like

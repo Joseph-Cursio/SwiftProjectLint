@@ -29,7 +29,9 @@ extension PurityGateDeclarationTests {
         #expect(tripwire.recorded.isEmpty)
 
         // A resolved universe that holds nothing builds an empty table; it is not withheld.
-        let empty = ProjectLinter.DiscoveredFiles(reportable: [], evidenceOnly: [], constructionUniverse: [])
+        let empty = ProjectLinter.DiscoveredFiles(
+            reportable: [], evidenceOnly: [], generated: [], constructionUniverse: []
+        )
         let built = await ProjectLinter.sharedParse(empty, projectRoot: path, withholdingBy: tripwire)
         #expect(built.purity.isWithheld == false)
         #expect(built.judged?.isEmpty == true, "a resolved universe that holds nothing was built from no file")

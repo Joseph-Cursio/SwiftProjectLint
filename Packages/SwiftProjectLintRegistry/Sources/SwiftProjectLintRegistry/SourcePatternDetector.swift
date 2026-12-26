@@ -42,6 +42,7 @@ public final class SourcePatternDetector: SourcePatternDetectorProtocol, @unchec
     public var knownSPIMembers: Set<String> = []
     public var knownUnderscoredMembers: Set<String> = []
     public var knownExtensionMembers = ExtensionMemberCatalog.empty
+    public var knownPlaceholderTypes = PlaceholderTypeCatalog.empty
     public var knownClosureWrapperTypes = ClosureWrapperTypeCatalog.empty
     public var knownEquatableRemedies = EquatableRemedyCatalog.empty
 
@@ -174,6 +175,35 @@ public final class SourcePatternDetector: SourcePatternDetectorProtocol, @unchec
         .multipleTypesPerFile,
     ]
 
+    /// Hands a visitor everything the pre-scan and the configuration know.
+    private func provideKnowledge(to visitor: BasePatternVisitor) {
+        visitor.knownObservableEnvironmentViews = knownObservableEnvironmentViews
+        visitor.knownInspectedTypeNames = knownInspectedTypeNames
+        visitor.knownSPIMembers = knownSPIMembers
+        visitor.knownUnderscoredMembers = knownUnderscoredMembers
+        visitor.knownExtensionMembers = knownExtensionMembers
+        visitor.knownPlaceholderTypes = knownPlaceholderTypes
+        visitor.knownClosureWrapperTypes = knownClosureWrapperTypes
+        visitor.knownEquatableRemedies = knownEquatableRemedies
+        visitor.knownFunctionTypeAliases = knownFunctionTypeAliases
+        visitor.knownIdentifiableTypes = knownIdentifiableTypes
+        visitor.knownIdentifiableCollectionProperties = knownIdentifiableCollectionProperties
+        visitor.knownEnumTypes = knownEnumTypes
+        visitor.knownActorTypes = knownActorTypes
+        visitor.knownLocalTypeNames = knownLocalTypeNames
+        visitor.knownObservableTypes = knownObservableTypes
+        visitor.knownProtocolTypes = knownProtocolTypes
+        visitor.knownEquatableTypes = knownEquatableTypes
+        visitor.knownValueTypes = knownValueTypes
+        visitor.knownImpurePackageFunctions = knownImpurePackageFunctions
+        visitor.knownCleanInstanceMethods = knownCleanInstanceMethods
+        visitor.knownProjectFunctions = knownProjectFunctions
+        visitor.knownMutatingMethods = knownMutatingMethods
+        visitor.knownDefaultedInitializerTypes = knownDefaultedInitializerTypes
+        visitor.layerPolicies = layerPolicies
+        visitor.enabledFrameworkAllowlists = enabledFrameworkAllowlists
+    }
+
     /// Groups patterns by visitor type, runs each visitor once, and filters
     /// the results to only include issues matching the requested rules.
     ///
@@ -223,30 +253,7 @@ public final class SourcePatternDetector: SourcePatternDetectorProtocol, @unchec
             // specific ruleNames regardless of which pattern was used to init.
             let visitor = entry.type.init(pattern: entry.patterns[0])
             visitor.setSourceLocationConverter(converter)
-            visitor.knownObservableEnvironmentViews = knownObservableEnvironmentViews
-            visitor.knownInspectedTypeNames = knownInspectedTypeNames
-            visitor.knownSPIMembers = knownSPIMembers
-            visitor.knownUnderscoredMembers = knownUnderscoredMembers
-            visitor.knownExtensionMembers = knownExtensionMembers
-            visitor.knownClosureWrapperTypes = knownClosureWrapperTypes
-            visitor.knownEquatableRemedies = knownEquatableRemedies
-            visitor.knownFunctionTypeAliases = knownFunctionTypeAliases
-            visitor.knownIdentifiableTypes = knownIdentifiableTypes
-            visitor.knownIdentifiableCollectionProperties = knownIdentifiableCollectionProperties
-            visitor.knownEnumTypes = knownEnumTypes
-            visitor.knownActorTypes = knownActorTypes
-            visitor.knownLocalTypeNames = knownLocalTypeNames
-            visitor.knownObservableTypes = knownObservableTypes
-            visitor.knownProtocolTypes = knownProtocolTypes
-            visitor.knownEquatableTypes = knownEquatableTypes
-            visitor.knownValueTypes = knownValueTypes
-            visitor.knownImpurePackageFunctions = knownImpurePackageFunctions
-            visitor.knownCleanInstanceMethods = knownCleanInstanceMethods
-            visitor.knownProjectFunctions = knownProjectFunctions
-            visitor.knownMutatingMethods = knownMutatingMethods
-            visitor.knownDefaultedInitializerTypes = knownDefaultedInitializerTypes
-            visitor.layerPolicies = layerPolicies
-            visitor.enabledFrameworkAllowlists = enabledFrameworkAllowlists
+            provideKnowledge(to: visitor)
             // `setFilePath` must run after every injected property is set: some
             // visitors (e.g. `ArchitecturalBoundaryVisitor`) snapshot per-file state
             // from `layerPolicies` at this point, so setting the file path earlier

@@ -38,6 +38,8 @@ extension ProtocolClientWalker {
         }
         if let clients = resolveValue(ExprSyntax(node)) {
             analyzeUse(Syntax(node), clients: clients)
+        } else {
+            noteUseOnUnknown(Syntax(node), name: name)
         }
         escapeUncalledProducer(name, at: Syntax(node))
     }
@@ -45,6 +47,8 @@ extension ProtocolClientWalker {
     func handleMemberAccess(_ node: MemberAccessExprSyntax) {
         if let clients = resolveValue(ExprSyntax(node)) {
             analyzeUse(Syntax(node), clients: clients)
+        } else {
+            noteUseOnUnknown(Syntax(node), name: node.declName.baseName.text)
         }
         escapeUncalledProducer(node.declName.baseName.text, at: Syntax(node))
     }
@@ -127,16 +131,7 @@ extension ProtocolClientWalker {
     /// Follows a protocol value out through `try`, `await`, `!`, `?.` and parentheses, and
     /// records what its position does with it.
     func analyzeUse(_ node: Syntax, clients identifiers: Set<Int>) {
-        var current = node
-        while true {
-            if let parent = current.parent, ProtocolValueShape.isTransparentWrapper(parent) {
-                current = parent
-            } else if let tuple = ProtocolValueShape.enclosingParentheses(of: current) {
-                current = Syntax(tuple)
-            } else {
-                break
-            }
-        }
+        let current = Self.outermostValue(node)
         switch flow(of: current) {
         case .use(let use):
             record(use, on: identifiers)
@@ -146,6 +141,25 @@ extension ProtocolClientWalker {
 
         case .escapes:
             markEscape(identifiers, at: current)
+        }
+    }
+
+    /// The member used on a value, or nil when the value goes elsewhere.
+    func memberUse(on node: Syntax) -> MemberUse? {
+        guard case .use(let use) = flow(of: Self.outermostValue(node)) else { return nil }
+        return use
+    }
+
+    private static func outermostValue(_ node: Syntax) -> Syntax {
+        var current = node
+        while true {
+            if let parent = current.parent, ProtocolValueShape.isTransparentWrapper(parent) {
+                current = parent
+            } else if let tuple = ProtocolValueShape.enclosingParentheses(of: current) {
+                current = Syntax(tuple)
+            } else {
+                return current
+            }
         }
     }
 
@@ -311,7 +325,10 @@ extension ProtocolClientWalker {
         guard Self.isLocal(node) else { return }
         let bindings = Array(node.bindings)
         for (offset, binding) in bindings.enumerated() {
-            guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text else { continue }
+            guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text else {
+                bindTuple(binding)
+                continue
+            }
             // `let a, b: any P` gives `a` the type written after `b`.
             let annotation = binding.initializer == nil
                 ? bindings[offset...].lazy.compactMap(\.typeAnnotation).first?.type
@@ -321,11 +338,24 @@ extension ProtocolClientWalker {
         }
     }
 
+    /// `let (store, token) = registry.lookup()`: either may be of any protocol.
+    private func bindTuple(_ binding: PatternBindingSyntax) {
+        guard let tuple = binding.pattern.as(TuplePatternSyntax.self), binding.typeAnnotation == nil,
+              let value = binding.initializer?.value, isUndeclared(value) else {
+            return
+        }
+        for element in tuple.elements {
+            if let name = element.pattern.as(IdentifierPatternSyntax.self)?.identifier.text {
+                bind(name, to: .unknown)
+            }
+        }
+    }
+
     func bindCondition(_ node: OptionalBindingConditionSyntax) {
         guard let name = node.pattern.as(IdentifierPatternSyntax.self)?.identifier.text else { return }
         guard node.typeAnnotation != nil || node.initializer != nil else {
             // `if let store` rebinds the outer `store`.
-            bind(name, to: resolveNamedValue(name).map(ProtocolBinding.clients) ?? .other)
+            bind(name, to: rebinding(of: name))
             return
         }
         let annotation = node.typeAnnotation?.type
@@ -344,6 +374,6 @@ extension ProtocolClientWalker {
             return .clients([addClient(.local, name: "local '\(name)'", protocols: protocols, at: node)])
         }
         guard let value else { return .other }
-        return resolveValue(ProtocolValueShape.peel(value)).map(ProtocolBinding.clients) ?? .other
+        return inferredBinding(for: value)
     }
 }

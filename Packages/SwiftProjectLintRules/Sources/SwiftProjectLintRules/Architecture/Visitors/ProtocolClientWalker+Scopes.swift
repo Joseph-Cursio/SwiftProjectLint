@@ -172,13 +172,8 @@ extension ProtocolClientWalker {
     func enterClosure(_ node: ClosureExprSyntax) {
         var frame: [String: ProtocolBinding] = [:]
         for capture in node.signature?.capture?.items ?? [] where capture.name.text != "self" {
-            let captured: Set<Int>?
-            if let initializer = capture.initializer {
-                captured = resolveValue(ProtocolValueShape.peel(initializer.value))
-            } else {
-                captured = resolveNamedValue(capture.name.text)
-            }
-            frame[capture.name.text] = captured.map(ProtocolBinding.clients) ?? .other
+            let name = capture.name.text
+            frame[name] = capture.initializer.map { inferredBinding(for: $0.value) } ?? rebinding(of: name)
         }
         enterCallable(Syntax(node), returns: [])
         scopes[scopes.count - 1].merge(frame) { $1 }

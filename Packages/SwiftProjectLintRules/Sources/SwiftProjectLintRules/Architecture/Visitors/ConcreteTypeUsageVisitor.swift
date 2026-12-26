@@ -28,6 +28,10 @@ class ConcreteTypeUsageVisitor: BasePatternVisitor, PackagePurityConsumer {
     /// if it is anywhere.
     var fileLocalTypes: Set<String> = []
 
+    /// The project's generic parameters and associated types, for the ones an extension sees. This file's own
+    /// when no pre-scan ran.
+    var placeholderTypes = PlaceholderTypeCatalog.empty
+
     /// Foundation / system types that are concrete by design and cannot
     /// reasonably be protocol-abstracted.
     ///
@@ -88,6 +92,7 @@ class ConcreteTypeUsageVisitor: BasePatternVisitor, PackagePurityConsumer {
         let collector = FileLocalTypeCollector(viewMode: .sourceAccurate)
         collector.walk(node)
         fileLocalTypes = collector.names
+        placeholderTypes = knownPlaceholderTypes.isEmpty ? .build(from: [node]) : knownPlaceholderTypes
         return .visitChildren
     }
 
@@ -200,90 +205,18 @@ class ConcreteTypeUsageVisitor: BasePatternVisitor, PackagePurityConsumer {
 
     /// The types whose implementation the body of `node` is: the type it declares, or the type it
     /// extends together with every type that one is nested in. Empty for any other node.
+    ///
+    /// An extension of a nested type is inside the type it is nested in, exactly as the nested
+    /// declaration is; reading only the last component would exempt `struct Iterator { var parser:
+    /// Parser }` written inside `Parser` and report the same property moved to `extension
+    /// Parser.Iterator`.
     private func implementedTypeNames(of node: Syntax) -> [String] {
         if let decl = node.as(ClassDeclSyntax.self) { return [decl.name.text] }
         if let decl = node.as(StructDeclSyntax.self) { return [decl.name.text] }
         if let decl = node.as(EnumDeclSyntax.self) { return [decl.name.text] }
         if let decl = node.as(ActorDeclSyntax.self) { return [decl.name.text] }
         if let decl = node.as(ExtensionDeclSyntax.self) {
-            return qualifiedNameComponents(of: decl.extendedType)
-        }
-        return []
-    }
-
-    /// `Parser.Iterator` as `["Parser", "Iterator"]`. An extension of a nested type is inside the
-    /// type it is nested in, exactly as the nested declaration is; reading only the last component
-    /// would exempt `struct Iterator { var parser: Parser }` written inside `Parser` and report
-    /// the same property moved to `extension Parser.Iterator`.
-    private func qualifiedNameComponents(of type: TypeSyntax) -> [String] {
-        if let identifier = type.as(IdentifierTypeSyntax.self) { return [identifier.name.text] }
-        if let member = type.as(MemberTypeSyntax.self) {
-            return qualifiedNameComponents(of: member.baseType) + [member.name.text]
-        }
-        return []
-    }
-
-    /// Whether `typeName` names a generic parameter or an associated type that an enclosing
-    /// declaration introduces: the generic parameter clause of a type, function, initializer or
-    /// subscript, or the body of the protocol that declares the associated type.
-    ///
-    /// Such a name is not a concrete type at all. In `struct FileMiddleware<Context:
-    /// RequestContext, Provider: FileProvider>`, `Provider` is a placeholder the caller fills,
-    /// constrained to the protocol `FileProvider`. So `let fileProvider: Provider` is already the
-    /// abstraction the advice asks for, and a test substitutes its own conformer as the generic
-    /// argument. The suffix list read the placeholder's name as if it were a class's: Hummingbird's
-    /// `FileMiddleware.fileProvider` and `EditedResponse<Generator:
-    /// ResponseGenerator>.responseGenerator` were both reported.
-    ///
-    /// Every enclosing declaration counts, not only the nearest. A type nested in a generic type
-    /// sees its outer parameters, and a method's own clause adds to its type's. An extension is not
-    /// read: it has no clause of its own, and the declaration that introduces the names in scope
-    /// there — the extended type's clause, or the extended protocol's associated types — is in
-    /// whichever file declares it. `isNamedInsideItself` can read extensions because the name it
-    /// needs is in the extension's own header; the names needed here are not.
-    ///
-    /// The nearest declaration of the name decides, as it does for the compiler. A type or
-    /// `typealias` nested in a type *between* the use and the clause shadows the parameter:
-    /// in `struct Outer<Provider: FileProvider> { struct Inner { final class Provider { };
-    /// let provider: Provider } }` the property holds `Inner.Provider`, a class. Within one
-    /// declaration the order is the other way round: its own generic parameter shadows its own
-    /// nested type of the same name, so each declaration's clause is read before its members.
-    private func isGenericParameterInScope(_ typeName: String, _ node: some SyntaxProtocol) -> Bool {
-        var current = Syntax(node)
-        while let parent = current.parent {
-            if abstractTypeNames(introducedBy: parent).contains(typeName) { return true }
-            if nestedTypeNames(declaredIn: parent).contains(typeName) { return false }
-            current = parent
-        }
-        return false
-    }
-
-    /// The types and `typealias`es declared directly in `node`'s member block. Empty for any node
-    /// without one. A code block needs no counterpart: Swift rejects a local type anywhere a
-    /// generic parameter is in scope.
-    private func nestedTypeNames(declaredIn node: Syntax) -> [String] {
-        guard let members = node.asProtocol(DeclGroupSyntax.self)?.memberBlock.members else { return [] }
-        return members.compactMap { member in
-            let decl = member.decl
-            if let nested = decl.as(StructDeclSyntax.self) { return nested.name.text }
-            if let nested = decl.as(ClassDeclSyntax.self) { return nested.name.text }
-            if let nested = decl.as(EnumDeclSyntax.self) { return nested.name.text }
-            if let nested = decl.as(ActorDeclSyntax.self) { return nested.name.text }
-            if let nested = decl.as(ProtocolDeclSyntax.self) { return nested.name.text }
-            return decl.as(TypeAliasDeclSyntax.self)?.name.text
-        }
-    }
-
-    /// The generic parameters `node` declares, or the associated types of a protocol. Empty for
-    /// any other node.
-    private func abstractTypeNames(introducedBy node: Syntax) -> [String] {
-        if let decl = node.asProtocol(WithGenericParametersSyntax.self) {
-            return decl.genericParameterClause?.parameters.map(\.name.text) ?? []
-        }
-        if let decl = node.as(ProtocolDeclSyntax.self) {
-            return decl.memberBlock.members.compactMap {
-                $0.decl.as(AssociatedTypeDeclSyntax.self)?.name.text
-            }
+            return PlaceholderTypeCatalog.nameComponents(of: decl.extendedType)
         }
         return []
     }

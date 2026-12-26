@@ -31,7 +31,7 @@ The following patterns are exempt because they do not represent real coupling is
 - **`Equatable` types** — a value is substituted by constructing a different one
 - **Protocols, and the `typealias`es that stand for them** — a project-wide pre-scan identifies every declared protocol, plus every `typealias` that composes protocols (`typealias OrderStore = OrderSaving & OrderHistory`) or renames one. `let store: OrderStore` is already an abstraction; read by its `Store` suffix alone, it was reported as a concrete service
 - **A type named inside its own declaration** — a parameter or property typed with `T` inside `T`'s own `class`, `struct`, `enum` or `actor` declaration, an `extension T`, or a type nested in either is `T`'s implementation, not a caller depending on it — see [the section below](#a-type-named-inside-its-own-declaration)
-- **A generic parameter in scope** — a parameter or property typed with a generic parameter of an enclosing type, function, initializer or subscript, or with an associated type inside the protocol that declares it, is a placeholder rather than a concrete type. A type or `typealias` of the same name nested closer to the use shadows the parameter, as it does for the compiler, and is reported — see [the section below](#a-generic-parameter-in-scope)
+- **A generic parameter in scope** — a parameter or property typed with a generic parameter of an enclosing type, function, initializer or subscript, or with an associated type inside the protocol that declares it, is a placeholder rather than a concrete type. So is either one in an extension of that type or protocol, in any file. A type or `typealias` of the same name nested closer to the use shadows the parameter, as it does for the compiler, and is reported — see [the section below](#a-generic-parameter-in-scope)
 - **Local and file-scope variables** — a `var` or `let` declared in a function, initializer, accessor or closure body is not a property and not a dependency of anything, and neither is one at file scope; only a member of a type is read — see [the section below](#a-local-variable-is-not-a-property)
 
 Depending on a protocol resolves the issue, whatever the protocol is called. One option is to name the protocol for the role, `protocol APIService`, and rename the class for what it is, such as `URLSessionAPIService`; parameters keep the type name `APIService` (written `any APIService` under `ExistentialAny`), and only construction sites change. A suffixed `APIServiceProtocol` or an opaque `some NetworkProtocol` works too, but a suffixed protocol that copies `APIService` member for member is what [Mirror Protocol](mirror-protocol.md) reports.
@@ -284,9 +284,14 @@ generic parameter. Inside the protocol's own body, `associatedtype Client: TestC
 followed by `var client: Client { get }` names a placeholder the conformer fills, and the same walk
 reads it off the enclosing protocol. A conforming type is different and is still reported: there,
 `Client` names the witness the conformer bound, which is concrete. Inside a protocol *extension*
-the name is `Self.Client`, also a placeholder, but the extension does not declare it. Neither does
-`extension FileMiddleware` declare `Provider`. That case is left open, and
-[Known Limitations](#known-limitations) says why.
+the name is `Self.Client`, also a placeholder, and a protocol sees the associated types of the ones it
+refines, or that a `where Self: Tester` clause names.
+
+**An extension sees names it doesn't declare.** `extension FileMiddleware { func serve(from provider:
+Provider) }` uses the type's `Provider`, and the declaration is usually in another file. A project-wide
+pre-scan (`PlaceholderTypeCatalog`) records each type's generic parameters, each protocol's associated
+types, and the types nested in each, by qualified name. In `extension Outer.Inner`, `Inner`'s names come
+first, then `Outer`'s.
 
 **Measured** the same way as the actor narrowing above, over the same 38 runs: debug CLIs built
 from `main` and from this change, JSON output, `--categories architecture`, over the repository
@@ -629,24 +634,12 @@ final class CheckoutViewModel {
   `Extractable Total Kernel` and `Direct Instantiation` share the machinery and were checked
   rather than assumed: both unmoved.
 
-- **A generic parameter or associated type named inside an extension is still reported.**
-  `extension FileMiddleware { func serve(from provider: Provider) }` has the type's `Provider` in
-  scope, and `extension ApplicationTester { func reset(_ client: Client) }` has the protocol's
-  `Client`. Neither extension declares the name. The declaration that does is usually in another
-  file, so recognising it would take a project-wide catalog of every type's generic parameters and
-  every protocol's associated types, threaded through the pre-scan like the others. A protocol
-  extension is no exception: only the protocol's own body is covered.
-
-  **The corpus has no instance.** None of the eleven generic-parameter findings was in an
-  extension, and no remaining finding is typed with a generic parameter, so the catalog would move
-  nothing today. Its one associated type with a service name, Hummingbird's `associatedtype Client`
-  in `ApplicationTester`, is in a test target the rule skips. A test pins the current behaviour, so
-  the change that adds the catalog updates it on purpose.
-- **A declaration behind `#if`, or in an extension, neither introduces a name nor shadows one.**
-  Both steps of the generic-parameter walk read a member block's own declarations. An
-  `associatedtype` inside `#if` in a protocol body is not seen, so a requirement typed with it is
-  reported. A nested type of the parameter's name declared behind `#if`, or in a separate
-  `extension Outer.Inner`, does not shadow it, so a property typed with that concrete type stays
-  exempt. No remaining corpus finding is typed with an associated type or generic parameter.
+- **An extension of a type outside the project shows no placeholders.** The generic parameters of a type
+  from a package aren't in the catalog, so a name like `Provider` there is read as a concrete type.
+- **A nested type behind `#if`, or one declared in a separate `extension Outer.Inner` when the use is in
+  `Inner`'s own body, doesn't shadow a generic parameter.** A property typed with that concrete type stays
+  exempt.
+- **Types are matched by qualified name.** Two types of one name in different modules share an entry, which
+  only ever suppresses a finding.
 
 ---

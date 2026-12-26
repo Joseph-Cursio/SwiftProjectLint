@@ -16,13 +16,15 @@ import SwiftSyntax
 /// Cross-file, because isolation is declared in one place and used in another: an
 /// `extension ContentView` in one file is `@MainActor` because `ContentView: View` is declared
 /// in a different one. The walk records every type (`MainActorTypeTable`); `finalizeAnalysis`
-/// then scans each file with the whole table in hand (`MainActorBlockingCallScanner`).
+/// then scans each file with the whole table in hand (`MainActorBlockingCallScanner`). A closure handed to a
+/// function declared elsewhere needs the same (`BackgroundCallbacks`).
 ///
 /// A file in a target built with default MainActor isolation (`defaultMainActorSourcePaths`)
 /// starts on the main actor: there, code that says nothing runs on it.
 final class BlockingIOOnMainActorVisitor: CrossFileVisitorBase, CrossFilePatternVisitorProtocol {
 
     private var table = MainActorTypeTable()
+    private var callbacks = BackgroundCallbacks()
     private var walkedFiles: [(path: String, tree: SourceFileSyntax)] = []
 
     override func visit(_ node: SourceFileSyntax) -> SyntaxVisitorContinueKind {
@@ -30,14 +32,16 @@ final class BlockingIOOnMainActorVisitor: CrossFileVisitorBase, CrossFilePattern
         guard Self.isExempt(path) == false else { return .skipChildren }
         walkedFiles.append((path, node))
         table.collect(from: node, defaultsToMainActor: isDefaultMainActorSource(path))
+        callbacks.collect(from: node)
         return .skipChildren
     }
 
     func finalizeAnalysis() {
         table.compositionAliases = compositionAliases
+        callbacks.settle(table: table)
         for file in walkedFiles {
             let scanner = MainActorBlockingCallScanner(
-                table: table, fileDefaultsToMainActor: isDefaultMainActorSource(file.path)
+                table: table, callbacks: callbacks, fileDefaultsToMainActor: isDefaultMainActorSource(file.path)
             )
             scanner.walk(file.tree)
             for finding in scanner.findings {

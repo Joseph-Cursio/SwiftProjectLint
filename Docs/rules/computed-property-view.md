@@ -100,8 +100,9 @@ That correction came out of the measurement itself. The harness's first version 
 and reported the opposite conclusion — a shape no real app contains would otherwise have decided
 the design.
 
-Five shapes force capture: reading a stored property's projected value (`$name`), assigning to one,
-calling `toggle()` on one, calling one of the type's own methods, or **forwarding a stored closure
+Six shapes force capture: reading a stored property's projected value (`$name`), assigning to one
+(`=`, or `+=` and the like) or passing it `inout` (`&selection`), calling `toggle()` on one, [changing one with another mutating
+method](#mutating-methods), calling one of the type's own methods, or **forwarding a stored closure
 input**. Followed transitively, since a property composing children that each need a binding has to
 pass those bindings down.
 
@@ -129,7 +130,25 @@ independently judged not worth extracting.
 > same mutation under two spellings. Found by re-classifying the file the gate was calibrated
 > against and noticing one property still fired.
 
-**A mutating method other than `toggle()` is a known miss** — see *Open, and why* below.
+##### Mutating methods
+
+`selection.insert(id)` and `selection.remove(id)` on a `@State` `Set` write to it just as `toggle()` does,
+and so does `filters.tags.append(tag)` on a struct in `@State`. The same call on an object writes nothing
+to the view's state: a child can be handed `viewModel` as it is and call `viewModel.remove(id)`. So all
+of these have to hold:
+
+- The method has the name of a mutating one: one of the standard library's (`insert`, `remove`, `append`,
+  `removeAll`, `formUnion`, `sort` and so on), or a `mutating func` declared anywhere in the project.
+- The receiver starts at a property in `@State`, `@Binding`, `@AppStorage` or `@SceneStorage`, and not at
+  a local or a closure's parameter of the same name.
+- That property's type isn't a class or an actor of the project's. The type is the written one, or the one
+  that the initial value constructs (`Model()`, `Model.shared`). `Recipe.samples` doesn't tell the type.
+- When the type is another one of the project's, a struct or a protocol, a method called on the property
+  itself is one that the project declares `mutating`. `filters.remove(tag)` isn't enough by its name;
+  `filters.tags.remove(tag)` is.
+
+An object of a class from outside the project, held in `@State` and changed with such a method, is taken
+for a value, and the property isn't reported.
 
 #### Gate 4 — a type split across files is only partly known
 
@@ -158,10 +177,10 @@ silently.
 
 #### Open, and why
 
-Two shapes are recorded rather than closed. Each would take a measurement this project cannot
-make from source alone.
+One shape is recorded rather than closed. It would take a measurement this project cannot make from
+source alone.
 
-**A third was recorded and should not have been.** `TemplateLibraryView.projectTypeSection` was
+**Another was recorded and should not have been.** `TemplateLibraryView.projectTypeSection` was
 declined here on the theory that a `View` struct between a `.tag()` and its `List(selection:)`
 breaks selection — the Gate 2 argument, reached by analogy. **That question had already been
 settled by a harness**: three lists (tags inline, tags inside an extracted `View`, a tagless
@@ -173,14 +192,6 @@ That is the fifth time a decline on this rule has been wrong in the same directi
 finding is less useful than it is — and the first where the measurement that refuted it already
 existed. Reaching for the analogy was cheaper than looking, which is precisely the failure the rest
 of this document is a record of avoiding.
-
-**A mutating method other than `toggle()`.** `selection.remove(id)` and `selection.insert(id)` on a
-`@State Set` require a `Binding` exactly as `toggle()` does, and are still reported — one finding
-in the corpus, `ComparisonView.repoSelector` in SwiftLintRuleStudioTeam, now carrying a
-`disable:next` marker. Closing it means choosing between a hand-maintained list of mutating method
-names, which is arbitrary, and the principled rule — *a call in statement position whose receiver is
-stored state* — which over-gates without type resolution, because it cannot tell
-`selection.remove(id)` on a value type from `viewModel.reload()` on a reference type.
 
 **Whether a property whose body is a *single view value* benefits at all.** `emptyState` returning
 one `ContentUnavailableView(…)` already produces a node with its own identity, and SwiftUI's own

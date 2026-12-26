@@ -17,6 +17,11 @@ open class CrossFileVisitorBase: BasePatternVisitor {
     /// The cached source files for cross-file analysis.
     public let fileCache: [String: SourceFileSyntax]
 
+    /// The run's machine-written files, by relative path. The engine doesn't walk them and they aren't in
+    /// `fileCache`, so no rule judges them. Only a claim that nothing in a target does something has to look
+    /// here: `Unused Target Dependency` reads their imports.
+    public var generatedFiles: [String: SourceFileSyntax] = [:]
+
     /// Path of the file currently being walked. Updated via `setFilePath`.
     public private(set) var currentFilePath: String = ""
 

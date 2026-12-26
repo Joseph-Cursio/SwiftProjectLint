@@ -120,6 +120,13 @@ final class ProtocolMemberCollector: SyntaxVisitor {
 
     // MARK: - Members
 
+    override func visit(_ node: EnumCaseElementSyntax) -> SyntaxVisitorContinueKind {
+        if case .nominal(let name)? = contexts.last {
+            scan.enumCases[name, default: []].insert(node.name.text)
+        }
+        return .visitChildren
+    }
+
     override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
         let position = placement(of: Syntax(node))
         if case .local = position {

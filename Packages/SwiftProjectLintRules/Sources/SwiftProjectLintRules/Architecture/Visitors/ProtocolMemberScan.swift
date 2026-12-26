@@ -6,6 +6,8 @@ enum ProtocolBinding: Equatable {
     case clients(Set<Int>)
     /// Anything else. Recorded so that a local can shadow a protocol-typed member.
     case other
+    /// A value without a written type, from something the run doesn't declare. It may be of any protocol.
+    case unknown
 }
 
 /// A callable's parameters, for following a protocol-typed argument one hop into its callee.
@@ -58,6 +60,12 @@ struct ProtocolMemberScan {
     /// resolved by name, since `x` is not typed.
     var memberClientsByName: [String: Set<Int>] = [:]
     var globals: [String: ProtocolBinding] = [:]
+    /// The names of every property, on any type.
+    var propertyNames: Set<String> = []
+    /// The names of properties bound to `unknown`, on any type.
+    var unknownMemberNames: Set<String> = []
+    /// Enum name → its cases.
+    var enumCases: [String: Set<String>] = [:]
     var callables: [String: [CallableSignature]] = [:]
     /// Type name → its initializers, including a struct's memberwise one.
     var initializers: [String: [CallableSignature]] = [:]
@@ -126,11 +134,15 @@ struct ProtocolMemberScan {
     mutating func recordMember(_ name: String, in typeName: String?, binding: ProtocolBinding) {
         if let typeName {
             typeMembers[typeName, default: [:]][name] = binding
+            propertyNames.insert(name)
         } else {
             globals[name] = binding
         }
         if case .clients(let identifiers) = binding {
             memberClientsByName[name, default: []].formUnion(identifiers)
+        }
+        if binding == .unknown {
+            unknownMemberNames.insert(name)
         }
     }
 
@@ -139,9 +151,29 @@ struct ProtocolMemberScan {
     mutating func resolveInferredMembers() {
         let pending = pendingInferred
         pendingInferred = []
+        // Every property counts as declared, whatever order they are settled in.
+        propertyNames.formUnion(pending.map(\.name))
+        var untold: [PendingInferredMember] = []
         for member in pending {
-            recordMember(member.name, in: member.typeName, binding: inferredBinding(of: member))
+            let binding = inferredBinding(of: member)
+            recordMember(member.name, in: member.typeName, binding: binding)
+            if binding == .other { untold.append(member) }
         }
+        // `let a = holder.b` is unknown when `b` is, which may be settled only after it.
+        var previousCount = -1
+        while previousCount != untold.count {
+            previousCount = untold.count
+            untold.removeAll { member in
+                guard isFromUndeclaredSource(member) else { return false }
+                recordMember(member.name, in: member.typeName, binding: .unknown)
+                return true
+            }
+        }
+    }
+
+    private func isFromUndeclaredSource(_ member: PendingInferredMember) -> Bool {
+        guard member.keyPathMemberName == nil, let initializer = member.initializer else { return false }
+        return ProtocolValueOrigin(members: self, typeName: member.typeName) { _ in nil }.isUndeclared(initializer)
     }
 
     private mutating func inferredBinding(of member: PendingInferredMember) -> ProtocolBinding {

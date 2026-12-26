@@ -130,7 +130,12 @@ final class UnusedProtocolRequirementVisitor: CrossFileVisitorBase, CrossFilePat
         let isUsed: (ProtocolRequirement) -> Bool = { requirement in uses.contains { $0.matches(requirement) } }
         let counted = declaration.requirements.filter { $0.kind != .associatedType }
         let usedCount = counted.filter(isUsed).count
-        let unused = declaration.requirements.filter { Self.isReportable($0) && isUsed($0) == false }
+        let mayBeUsed: (ProtocolRequirement) -> Bool = { requirement in
+            index.usesOnUnknown.contains { $0.matches(requirement) }
+        }
+        let unused = declaration.requirements.filter {
+            Self.isReportable($0) && isUsed($0) == false && mayBeUsed($0) == false
+        }
         for requirement in unused {
             addIssue(
                 severity: .info,

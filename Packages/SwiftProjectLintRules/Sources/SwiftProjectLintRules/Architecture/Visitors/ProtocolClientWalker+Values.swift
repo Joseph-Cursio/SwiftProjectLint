@@ -39,13 +39,55 @@ extension ProtocolClientWalker {
         case .clients(let identifiers):
             return identifiers
 
-        case .other:
+        case .other, .unknown:
             return nil
 
         case nil:
             return members.memberClientsByName[name]
         }
     }
+
+    /// A name's binding for a second name that takes its value, as in `if let store`.
+    func rebinding(of name: String) -> ProtocolBinding {
+        if let clients = resolveNamedValue(name) { return .clients(clients) }
+        return resolveBareName(name) == .unknown ? .unknown : .other
+    }
+
+    /// The binding for a variable without a written type.
+    func inferredBinding(for initializer: ExprSyntax) -> ProtocolBinding {
+        let value = ProtocolValueShape.peel(initializer)
+        if let clients = resolveValue(value) { return .clients(clients) }
+        return isUndeclared(value) ? .unknown : .other
+    }
+
+    func isUndeclared(_ value: ExprSyntax) -> Bool {
+        ProtocolValueOrigin(members: members, typeName: currentTypeName, patternNames: patternNames) { name in
+            self.lookupLocal(name)
+        }.isUndeclared(value)
+    }
+
+    /// Records what is called on a variable of unknown type.
+    func noteUseOnUnknown(_ node: Syntax, name: String) {
+        let isUnknown: Bool
+        if let access = node.as(MemberAccessExprSyntax.self) {
+            if access.base?.as(DeclReferenceExprSyntax.self)?.baseName.tokenKind == .keyword(.self),
+               let typeName = currentTypeName {
+                isUnknown = members.member(named: name, in: typeName) == .unknown
+            } else {
+                isUnknown = members.unknownMemberNames.contains(name)
+            }
+        } else {
+            isUnknown = resolveBareName(name) == .unknown
+        }
+        guard isUnknown, let use = memberUse(on: node), Self.collectionMembers.contains(use.name) == false else {
+            return
+        }
+        usesOnUnknown.insert(use)
+    }
+
+    /// Members of the standard collections. Used on a value of unknown type, one of these says that it is an array, a
+    /// dictionary or a string far more often than a project's protocol.
+    private static let collectionMembers: Set<String> = ["count", "first", "indices", "isEmpty", "last", "subscript"]
 
     private func resolveReferenceValue(_ reference: DeclReferenceExprSyntax) -> Set<Int>? {
         if reference.baseName.tokenKind == .keyword(.self) {

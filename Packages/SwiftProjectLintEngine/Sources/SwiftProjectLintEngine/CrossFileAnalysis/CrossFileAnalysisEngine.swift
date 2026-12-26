@@ -34,6 +34,8 @@ public class CrossFileAnalysisEngine: CrossFileAnalyzerProtocol {
     /// cross-file visitor. Set by `ProjectLinter` from `DefaultIsolationDetector`.
     public var defaultMainActorSourcePaths: [String] = []
     public var layerPolicies: [LayerPolicy] = []
+    /// The run's generated files, forwarded to each cross-file visitor. Set by `ProjectLinter`.
+    public var generatedFiles: [String: SourceFileSyntax] = [:]
 
     /// The run's composition aliases (see `CompositionAliasCatalog`), built from `fileCache` the
     /// first time a visitor needs them and handed to every visitor after it. Without the share,
@@ -103,6 +105,7 @@ public class CrossFileAnalysisEngine: CrossFileAnalyzerProtocol {
                 configureBaseVisitor(visitor, visitorType: visitorType, categories: categories)
                 shareCompositionAliases(with: visitor)
                 shareEffectTables(with: visitor)
+                (visitor as? CrossFileVisitorBase)?.generatedFiles = generatedFiles
 
                 for (fileName, sourceFile) in orderedFileCache {
                     if let baseVisitor = visitor as? BasePatternVisitor {
@@ -214,6 +217,7 @@ public class CrossFileAnalysisEngine: CrossFileAnalyzerProtocol {
                 }
                 shareCompositionAliases(with: visitor)
                 shareEffectTables(with: visitor)
+                (visitor as? CrossFileVisitorBase)?.generatedFiles = generatedFiles
                 for (fileName, sourceFile) in orderedFileCache {
                     if let baseVisitor = visitor as? BasePatternVisitor {
                         baseVisitor.setFilePath(fileName)

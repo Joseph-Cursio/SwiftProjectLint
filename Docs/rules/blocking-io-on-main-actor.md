@@ -30,6 +30,11 @@ The rule treats these as leaving the main actor:
 - `actor` types, and types or members isolated to another global actor.
 - `nonisolated` and `@concurrent` members, and non-`isolated` `deinit`.
 - `Task.detached { }`, `DispatchQueue.global().async { }` and any other non-main queue's `async`, `addTask { }`, `Thread.detachNewThread { }`, URLSession completion handlers, and `{ @Sendable in }` / `{ @concurrent in }` closures.
+- **Completion handlers of the project's own functions, when the parameter is `@escaping @Sendable`** (an optional closure is always escaping). Such a closure isn't isolated to the actor around it. One that is also `@MainActor` or `@_inheritActorContext` stays, and so does a closure that doesn't escape, which runs before the call returns.
+  - The function's body can show otherwise. When it calls the closure inside `DispatchQueue.main.async`, `MainActor.run` or a `@MainActor` closure, or simply calls it itself on its caller's thread, the closure stays. A hop hidden in another function (`finish(completion)`) isn't seen, so blocking work in such a handler is missed.
+  - Functions are matched by name, so all those with one name have to agree, as do all type aliases with one name.
+  - A name that the standard library, SwiftUI or Combine also uses for a closure run in place, such as `map`, `forEach` or `onAppear`, never counts.
+- **SDK completion handlers documented to run on a background or unspecified queue.** `NSItemProvider`'s `load…` methods, `requestAccess`, `requestAuthorization`, `getNotificationSettings`, `evaluatePolicy`, `performChanges` and `performBackgroundTask`; and closures assigned to `terminationHandler` (`Process`), `readabilityHandler` or `writeabilityHandler` (`FileHandle`). A project function of the same name goes by its own declaration.
 
 A closure passed to any other API is assumed to run where it was written.
 
@@ -65,7 +70,7 @@ Not read: settings from `.xcconfig` files, a synchronized folder's per-target ex
 
 ### Known Limitations
 - **Receivers are matched by method name, not type.** `contentsOfDirectory(atPath:)` is assumed to be `FileManager`, and `wait()` a blocking wait. An `async` method with the same name is fine as long as it is awaited.
-- **Closures passed to other APIs are assumed to run in place.** A completion handler that an API calls on a background queue, other than the URLSession ones above, is reported as if it ran on the main actor. Mark it `@Sendable` or suppress it with `// swiftprojectlint:disable:next blocking-io-on-main-actor`.
+- **Closures passed to other APIs are assumed to run in place.** The rule can't see the declarations of the SDK or of a package, so a handler that one of them calls on a background queue is reported as if it ran on the main actor, unless it is listed above. Mark it `@Sendable` or suppress it with `// swiftprojectlint:disable:next blocking-io-on-main-actor`.
 - **Only synchronous `@Observable`/`ObservableObject` members are inferred.** With Swift 6.2's `NonisolatedNonsendingByDefault`, an unannotated model's `async` method runs on its caller's actor, often the main one. The rule can't see that setting, so those calls are not reported.
 - **Types are matched by simple name.** Two types with one name in different modules share an entry.
 

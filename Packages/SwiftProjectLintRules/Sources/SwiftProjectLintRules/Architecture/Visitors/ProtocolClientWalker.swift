@@ -13,8 +13,12 @@ final class ProtocolClientWalker: SyntaxVisitor {
     var clients: [ProtocolClient]
     var opaqueSites: [String: String] = [:]
     var referencedNames: Set<String> = []
+    /// The members used on values of unknown type.
+    var usesOnUnknown: Set<MemberUse> = []
 
     var members: ProtocolMemberScan
+    /// What the file's `for`, `case` and tuple patterns bind, which no scope records.
+    let patternNames: Set<String>
     let filePath: String
     let converter: SourceLocationConverter
 
@@ -36,6 +40,7 @@ final class ProtocolClientWalker: SyntaxVisitor {
         self.clients = clients
         self.filePath = filePath
         converter = SourceLocationConverter(fileName: filePath, tree: tree)
+        patternNames = PatternNameCollector.names(in: tree)
         super.init(viewMode: .sourceAccurate)
     }
 

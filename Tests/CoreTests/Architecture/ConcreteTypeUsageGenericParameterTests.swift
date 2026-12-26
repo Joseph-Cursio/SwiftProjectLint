@@ -284,26 +284,4 @@ struct ConcreteTypeUsageGenericParameterTests {
         """
         #expect(issues(source).isEmpty)
     }
-
-    // MARK: - Known limitation
-
-    @Test("a generic parameter or associated type named inside an extension is still reported")
-    func extensionIsAKnownLimitation() {
-        // The extension does not declare `Provider` or `Client`; the declarations that do are
-        // usually in another file, and recognising them needs a project-wide catalog. The corpus
-        // has no instance. When the catalog is added, this test changes on purpose.
-        let source = """
-        struct FileMiddleware<Provider: FileProvider> { }
-        extension FileMiddleware {
-            func serve(from provider: Provider) { }
-        }
-        protocol ApplicationTester {
-            associatedtype Client: TestClientProtocol
-        }
-        extension ApplicationTester {
-            func reset(_ client: Client) { }
-        }
-        """
-        #expect(issues(source).map(\.lineNumber) == [3, 9])
-    }
 }

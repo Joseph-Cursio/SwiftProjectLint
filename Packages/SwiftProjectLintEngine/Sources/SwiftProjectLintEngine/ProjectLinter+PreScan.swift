@@ -51,6 +51,10 @@ extension ProjectLinter {
         /// only part of the type — see `ExtensionMemberCatalog`.
         let extensionMembers: ExtensionMemberCatalog
 
+        /// The generic parameters and associated types an extension sees. See
+        /// `PlaceholderTypeCatalog`.
+        let placeholderTypes: PlaceholderTypeCatalog
+
         /// Value types whose whole content is one closure — already a seam. See
         /// `ClosureWrapperTypeCatalog`.
         let closureWrapperTypes: ClosureWrapperTypeCatalog
@@ -155,6 +159,7 @@ extension ProjectLinter {
                     )
                     : .withheld(by: tripwire),
                 extensionMembers: ExtensionMemberCatalog.build(from: parsed),
+                placeholderTypes: PlaceholderTypeCatalog.build(from: parsed),
                 closureWrapperTypes: ClosureWrapperTypeCatalog.build(from: parsed),
                 equatableRemedies: remedies.vouching(for: dependencyEquatable),
                 impurePackageFunctions: demand.builds(.impurePackageFunctions)
@@ -197,6 +202,7 @@ extension ProjectLinter {
         resolved.knownEquatableTypes = collected.equatable
         resolved.knownValueTypes = collected.values
         resolved.knownExtensionMembers = collected.extensionMembers
+        resolved.knownPlaceholderTypes = collected.placeholderTypes
         resolved.knownClosureWrapperTypes = collected.closureWrapperTypes
         resolved.knownEquatableRemedies = collected.equatableRemedies
         resolved.knownProjectFunctions = collected.functions
@@ -243,6 +249,7 @@ extension ProjectLinter {
             impurePackageFunctions: collected.impurePackageFunctions,
             defaultedInitializerTypes: collected.defaultedInitializers,
             extensionMembers: collected.extensionMembers,
+            placeholderTypes: collected.placeholderTypes,
             closureWrapperTypes: collected.closureWrapperTypes,
             equatableRemedies: collected.equatableRemedies,
             cleanInstanceMethods: collected.cleanInstanceMethods,

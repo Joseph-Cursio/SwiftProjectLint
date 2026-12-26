@@ -275,7 +275,8 @@ public final class ProjectLinter: ProjectAnalyzerProtocol {
             CrossFileInput(
                 projectFiles: perFile.files + evidenceFiles.map(\.file),
                 cache: crossFileCache,
-                evidenceRelativePaths: Set(evidenceFiles.map(\.file.relativePath))
+                evidenceRelativePaths: Set(evidenceFiles.map(\.file.relativePath)),
+                generatedFiles: Self.generatedFileTrees(for: project)
             ),
             registry: registry,
             project: project
@@ -312,7 +313,8 @@ public final class ProjectLinter: ProjectAnalyzerProtocol {
     /// no exclusions the two coincide and the extra discovery is skipped.
     ///
     /// Generated files (`.pb.swift`, `.generated.swift`, "do not edit" headers) are dropped from
-    /// both sets — linting machine-generated code produces noise with no actionable signal.
+    /// both sets — linting machine-generated code produces noise with no actionable signal. They are
+    /// listed apart, since what they import is still used.
     ///
     /// The construction universe ignores every one of those filters, and the nested-package
     /// setting too: what is reported says nothing about what is compiled, and a type in a nested
@@ -341,16 +343,15 @@ public final class ProjectLinter: ProjectAnalyzerProtocol {
             includeNestedPackages: configuration.includeNestedPackages
         )
         let filePaths = reportableFilePaths.filter { !Self.isGeneratedFile(at: $0) }
+        let reportableSet = Set(filePaths)
 
         // An excluded file is excluded from *reporting*, not from evidence: cross-file
         // rules reason about whole-project usage, so dropping the file outright would
         // make anything only used there look unused. Filename exclusions take the same
         // second pass as path exclusions for that reason.
         let unexcludedFilePaths: [String]
-        let evidenceOnly: [String]
         if configuration.excludedPaths.isEmpty, configuration.excludedFilenames.isEmpty {
             unexcludedFilePaths = reportableFilePaths
-            evidenceOnly = []
         } else {
             unexcludedFilePaths = await fileDiscovery.findSwiftFiles(
                 in: path,
@@ -358,14 +359,16 @@ public final class ProjectLinter: ProjectAnalyzerProtocol {
                 excludedFilenames: [],
                 includeNestedPackages: configuration.includeNestedPackages
             )
-            let reportableSet = Set(filePaths)
-            evidenceOnly = unexcludedFilePaths.filter {
-                !reportableSet.contains($0) && !Self.isGeneratedFile(at: $0)
-            }
         }
+        let unreported = unexcludedFilePaths.filter { !reportableSet.contains($0) }
+        let generated = unreported.filter { Self.isGeneratedFile(at: $0) }
+        let generatedSet = Set(generated)
+        let evidenceOnly = unreported.filter { !generatedSet.contains($0) }
 
         guard resolvingUniverse else {
-            return DiscoveredFiles(reportable: filePaths, evidenceOnly: evidenceOnly, constructionUniverse: nil)
+            return DiscoveredFiles(
+                reportable: filePaths, evidenceOnly: evidenceOnly, generated: generated, constructionUniverse: nil
+            )
         }
 
         let constructionUniverse: [String]
@@ -379,6 +382,7 @@ public final class ProjectLinter: ProjectAnalyzerProtocol {
         return DiscoveredFiles(
             reportable: filePaths,
             evidenceOnly: evidenceOnly,
+            generated: generated,
             constructionUniverse: await Self.compiledUniverse(
                 constructionUniverse, reported: filePaths, projectRoot: path
             )

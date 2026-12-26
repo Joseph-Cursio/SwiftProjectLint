@@ -24,7 +24,7 @@ Measured on macOS 27 against a minimal reproduction of [nalexn/ViewInspector#329
 
 Only the last works, and it is what ViewInspector's maintainer prescribed when closing that issue: *"hosting the view should be the last step, after you setup the inspection."*
 
-**The finding is gated on the view being able to trap at all.** The ordering is only dangerous for a view in this rule's precondition — one reading `@Environment(SomeType.self)`. Every other view inspects out-of-tree perfectly well, which is ViewInspector's ordinary mode of operation, so reporting the ordering alone means reporting an `error` against tests that pass and will keep passing. A project-wide pre-scan (`ObservableEnvironmentViewCollector`) catalogs the views that read the observable form, and a finding requires the test file to name one of them.
+**The finding is gated on the view being able to trap at all.** The ordering is only dangerous for a view in this rule's precondition — one reading `@Environment(SomeType.self)`. Every other view inspects out-of-tree perfectly well, which is ViewInspector's ordinary mode of operation, so reporting the ordering alone means reporting an `error` against tests that pass and will keep passing. A project-wide pre-scan (`ObservableEnvironmentViewCollector`) catalogs the views that read the observable form, and a finding requires the test to use one of them.
 
 The catalog is optional, and the two empty states are not the same. An **empty** catalog means the project was scanned and has no such view, so the rule stays silent. A **`nil`** catalog means no pre-scan ran — a single-file invocation — and the rule keeps its ungated behaviour rather than going quiet where it has no way to know better.
 
@@ -80,10 +80,19 @@ func testServer() throws {
 
 ### Known Limitations
 
-- **The catalog match is per file, not per test.** The view under test is often built by a helper
-  elsewhere in the same file, so its type name never appears in the test function — a function-scoped
-  match would miss exactly the cases that matter. The cost is that a test file exercising both a
-  trapping view and a safe one reports the safe test too.
+- **Which view a test uses is found by name, within its file.** The test's own names count, and those of
+  the helpers, properties and types of the file that it uses, at any depth: a `makeSubject()`, a wrapper
+  view, what `setUp()` or the test itself assigns to `sut`. A helper that wraps a view counts for the view
+  that this test gives it. A helper that hosts a view is reported when any caller in the file gives it a
+  trapping one. Two declarations of one name are both followed, so a safe test can still be reported.
+- **A view built outside the file counts every view the file names.** When the hosted value comes from
+  `makeSubject()`, `Fixtures.makeSubject()` or `fixtures.makeSubject()` in another file, or from a base
+  class, the rule can't tell which view it is, so a test file that names a trapping view anywhere has that
+  test reported.
+  - A method called on a value is taken for such a helper by its name: one that starts with `make`,
+    `build` or `create`, ends in `view`, or is `sut` or `subject`. Any other is taken for a modifier.
+  - What a view is constructed with isn't checked, except for `AnyView` and SwiftUI's containers. So
+    `Wrapper(makeSubject())` counts for the names in the file only.
 - **A view reached only through an existential or a generic is invisible.** The gate matches
   identifier tokens, so a test that never names the concrete view type is not reported even when the
   view can trap.

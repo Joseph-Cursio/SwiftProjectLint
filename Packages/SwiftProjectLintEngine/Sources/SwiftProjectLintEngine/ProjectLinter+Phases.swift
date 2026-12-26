@@ -52,6 +52,24 @@ extension ProjectLinter {
         let projectFiles: [ProjectFile]
         let cache: [String: SourceFileSyntax]
         let evidenceRelativePaths: Set<String>
+        /// The run's generated files, by relative path: see `CrossFileVisitorBase.generatedFiles`.
+        let generatedFiles: [String: SourceFileSyntax]
+    }
+
+    /// The trees of the run's generated files, by relative path. Empty unless the run executes the one rule
+    /// that reads them: a project can hold thousands.
+    static func generatedFileTrees(for project: DiscoveredProject) -> [String: SourceFileSyntax] {
+        let isRead: Bool
+        if let effectiveRules = project.effectiveRules {
+            isRead = effectiveRules.contains(.unusedTargetDependency)
+        } else {
+            isRead = project.categories?.contains(RuleIdentifier.unusedTargetDependency.category) ?? true
+        }
+        guard isRead else { return [:] }
+        let entries = parseEvidenceFiles(
+            at: project.files.generated, projectRoot: project.path, sources: project.shared
+        )
+        return Dictionary(entries.map { ($0.file.relativePath, $0.ast) }) { first, _ in first }
     }
 
     func runCrossFileAnalysis(
@@ -70,6 +88,7 @@ extension ProjectLinter {
         crossFileEngine.defaultMainActorSourcePaths =
             DefaultIsolationDetector.mainActorSourcePaths(in: projectRoot)
         crossFileEngine.layerPolicies = configuration.architecturalLayers
+        crossFileEngine.generatedFiles = input.generatedFiles
 
         let rawCrossFileIssues: [LintIssue]
         if let effectiveRules {

@@ -93,7 +93,8 @@ class ComputedPropertyViewVisitor: BasePatternVisitor {
             isInsideViewType = true
             firingNames = Self.propertiesWorthExtracting(
                 in: memberBlocks(for: node.name.text, declaration: node.memberBlock),
-                hiddenMembers: hiddenMembers(of: node.name.text)
+                hiddenMembers: hiddenMembers(of: node.name.text),
+                mutations: mutations
             )
         }
         return .visitChildren
@@ -109,7 +110,8 @@ class ComputedPropertyViewVisitor: BasePatternVisitor {
             isInsideViewType = true
             firingNames = Self.propertiesWorthExtracting(
                 in: memberBlocks(for: node.name.text, declaration: node.memberBlock),
-                hiddenMembers: hiddenMembers(of: node.name.text)
+                hiddenMembers: hiddenMembers(of: node.name.text),
+                mutations: mutations
             )
         }
         return .visitChildren
@@ -166,9 +168,10 @@ class ComputedPropertyViewVisitor: BasePatternVisitor {
     /// properties at all has nothing to narrow, and yields nothing.
     static func propertiesWorthExtracting(
         in memberBlocks: [MemberBlockSyntax],
-        hiddenMembers: Set<String> = []
+        hiddenMembers: Set<String> = [],
+        mutations: StateMutations = StateMutations()
     ) -> Set<String> {
-        let members = properties(of: memberBlocks)
+        let members = properties(of: memberBlocks, mutations: mutations)
         guard !members.stored.isEmpty else { return [] }
 
         let decomposed = memberBlocks.reduce(into: Set<String>()) {
@@ -231,9 +234,10 @@ class ComputedPropertyViewVisitor: BasePatternVisitor {
     /// body run, so the child value never compares equal. A `Binding` carries a getter and setter
     /// and behaves the same way.
     ///
-    /// Three shapes force it: reading a stored property's projected value (`$name`), assigning to
-    /// one, or calling one of the type's own methods. Followed transitively — a property composing
-    /// children that each need a binding needs to pass those bindings down.
+    /// These shapes force it: reading a stored property's projected value (`$name`), assigning to
+    /// one or passing it `inout`, changing one with a mutating method (`StateMutations`), or calling one of the type's
+    /// own methods. Followed transitively — a property composing children that each need a binding
+    /// needs to pass those bindings down.
     static func requiresCapture(_ name: String, in members: TypeProperties) -> Bool {
         var seen: Set<String> = []
         var pending = [name]
@@ -242,56 +246,13 @@ class ComputedPropertyViewVisitor: BasePatternVisitor {
             guard seen.insert(current).inserted else { continue }
             let captures = members.capturesFor[current] ?? []
             if !captures.isDisjoint(with: members.stored) { return true }
+            if members.changesState(in: current) { return true }
             let referenced = members.computedReferences[current] ?? []
             if !referenced.isDisjoint(with: members.instanceMethods) { return true }
             if !referenced.isDisjoint(with: members.closureInputs) { return true }
             pending.append(contentsOf: referenced.filter { members.computedReferences[$0] != nil })
         }
         return false
-    }
-
-    /// The names on the left of the first `=` in an unfolded operator sequence.
-    private static func assignedNames(in sequence: SequenceExprSyntax) -> Set<String> {
-        var names: Set<String> = []
-        for element in sequence.elements {
-            if element.is(AssignmentExprSyntax.self) { return names }
-            names.formUnion(referencedNames(in: Syntax(element)))
-            if let reference = element.as(DeclReferenceExprSyntax.self) {
-                names.insert(stripped(reference.baseName.text))
-            }
-            if let member = element.as(MemberAccessExprSyntax.self) {
-                names.insert(member.declName.baseName.text)
-            }
-        }
-        return []
-    }
-
-    /// Names used as a projected value (`$name`) or written to.
-    ///
-    /// `referencedNames` cannot answer this: it strips the `$` so that `$isExpanded` counts as a
-    /// dependency on `isExpanded`, which is right for the narrowing gate and loses exactly the
-    /// distinction needed here.
-    private static func projectedAndAssignedNames(in node: Syntax) -> Set<String> {
-        var names: Set<String> = []
-        for child in node.children(viewMode: .sourceAccurate) {
-            if let reference = child.as(DeclReferenceExprSyntax.self),
-               reference.baseName.text.hasPrefix("$") {
-                names.insert(String(reference.baseName.text.dropFirst()))
-            }
-            // `showing = true` parses as an *unfolded* `SequenceExprSyntax` — the plain parser
-            // does not fold operators, so `InfixOperatorExprSyntax` never appears here. The names
-            // before the first `=` are the ones being written to.
-            if let sequence = child.as(SequenceExprSyntax.self) {
-                names.formUnion(assignedNames(in: sequence))
-            }
-            if let call = child.as(FunctionCallExprSyntax.self),
-               let member = call.calledExpression.as(MemberAccessExprSyntax.self),
-               member.declName.baseName.text == "toggle", let base = member.base {
-                names.formUnion(referencedNames(in: Syntax(base)))
-            }
-            names.formUnion(projectedAndAssignedNames(in: child))
-        }
-        return names
     }
 
     struct TypeProperties {
@@ -301,18 +262,32 @@ class ComputedPropertyViewVisitor: BasePatternVisitor {
         /// Non-static methods of the enclosing type. Referencing one means the extracted child
         /// would have to be handed a closure that captures the parent.
         var instanceMethods: Set<String> = []
-        /// Per computed property: the names it uses as a projected value (`$name`) and the names
-        /// it assigns to. Both force a `Binding` or a capturing closure across the boundary.
+        /// Per computed property: the names it uses as a projected value (`$name`), and those it assigns to,
+        /// toggles or passes `inout`. Each forces a `Binding` or a capturing closure across the boundary.
         var capturesFor: [String: Set<String>] = [:]
         /// Stored properties whose declared type is a function — the callbacks a view is handed.
         /// Forwarding one to a child puts that closure across the boundary just as creating one
         /// does.
         var closureInputs: Set<String> = []
+        /// The properties that a mutating method can write to.
+        var storedValues: [String: StateMutations.StoredValue] = [:]
+        /// Per computed property: what it writes to.
+        var writes: [String: StateMutations.Writes] = [:]
+
+        /// Whether a computed property changes state in place, with a mutating method.
+        func changesState(in property: String) -> Bool {
+            guard let changes = writes[property] else { return false }
+            let isValue: (String) -> Bool = { storedValues[$0] == .value }
+            return changes.mutated.contains { isValue($0) || storedValues[$0] == .projectValue }
+                || changes.mutatedByLibraryMethod.contains(where: isValue)
+        }
     }
 
     /// The type's stored inputs, what each computed property references, and which of them return
     /// `some View`.
-    private static func properties(of memberBlocks: [MemberBlockSyntax]) -> TypeProperties {
+    private static func properties(
+        of memberBlocks: [MemberBlockSyntax], mutations: StateMutations
+    ) -> TypeProperties {
         var result = TypeProperties()
         for member in memberBlocks.flatMap(\.members) {
             if let function = member.decl.as(FunctionDeclSyntax.self),
@@ -322,14 +297,17 @@ class ComputedPropertyViewVisitor: BasePatternVisitor {
             guard let varDecl = member.decl.as(VariableDeclSyntax.self) else { continue }
             let isStatic = varDecl.modifiers.contains { $0.name.tokenKind == .keyword(.static) }
             for binding in varDecl.bindings {
-                record(binding, isStatic: isStatic, into: &result)
+                record(binding, isStatic: isStatic, mutations: mutations, into: &result)
+                if let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text {
+                    result.storedValues[name] = mutations.storedValue(of: binding, in: varDecl)
+                }
             }
         }
         return result
     }
 
     private static func record(
-        _ binding: PatternBindingSyntax, isStatic: Bool, into result: inout TypeProperties
+        _ binding: PatternBindingSyntax, isStatic: Bool, mutations: StateMutations, into result: inout TypeProperties
     ) {
         guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?
             .identifier.text else { return }
@@ -343,7 +321,9 @@ class ComputedPropertyViewVisitor: BasePatternVisitor {
             return
         }
         result.computedReferences[name] = referencedNames(in: Syntax(accessor))
-        result.capturesFor[name] = projectedAndAssignedNames(in: Syntax(accessor))
+        let writes = mutations.writes(in: accessor)
+        result.capturesFor[name] = writes.captured
+        result.writes[name] = writes
         if name != "body", returnsSomeViewType(binding.typeAnnotation) {
             result.viewProperties.insert(name)
         }

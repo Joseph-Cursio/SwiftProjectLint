@@ -107,6 +107,10 @@ open class BasePatternVisitor: SyntaxVisitor, PatternVisitorProtocol {
     /// file hides nothing from itself.
     public var knownExtensionMembers = ExtensionMemberCatalog.empty
 
+    /// The generic parameters and associated types each type introduces, which its extensions see
+    /// and don't declare. Built by `PlaceholderTypeCatalog.build` in the pre-scan.
+    public var knownPlaceholderTypes = PlaceholderTypeCatalog.empty
+
     /// Value types whose entire content is a single closure — already an injection seam.
     /// Built by `ClosureWrapperTypeCatalog.build` in the pre-scan; empty in unit tests that
     /// drive a visitor directly, which correctly reads as "nothing is a closure wrapper".

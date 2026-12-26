@@ -1,8 +1,8 @@
 diff --git a/Packages/SwiftProjectLintRegistry/Sources/SwiftProjectLintRegistry/SourcePatternDetector.swift b/Packages/SwiftProjectLintRegistry/Sources/SwiftProjectLintRegistry/SourcePatternDetector.swift
-index 93ff0bbe..599f8ddf 100755
+index 9b125c6..03fa4cf 100755
 --- a/Packages/SwiftProjectLintRegistry/Sources/SwiftProjectLintRegistry/SourcePatternDetector.swift
 +++ b/Packages/SwiftProjectLintRegistry/Sources/SwiftProjectLintRegistry/SourcePatternDetector.swift
-@@ -59,6 +59,10 @@ public final class SourcePatternDetector: SourcePatternDetectorProtocol, @unchec
+@@ -64,6 +64,10 @@ public final class SourcePatternDetector: SourcePatternDetectorProtocol, @unchec
  
      public var knownCleanInstanceMethods = CleanInstanceMethodCatalog.empty
  
@@ -13,12 +13,12 @@ index 93ff0bbe..599f8ddf 100755
      /// Functions this project declares, by bare and labelled name. Set by `ProjectLinter` after a
      /// pre-scan and passed through to visitors.
      public var knownProjectFunctions: Set<String> = []
-@@ -236,6 +240,8 @@ public final class SourcePatternDetector: SourcePatternDetectorProtocol, @unchec
-             visitor.knownValueTypes = knownValueTypes
-             visitor.knownImpurePackageFunctions = knownImpurePackageFunctions
-             visitor.knownCleanInstanceMethods = knownCleanInstanceMethods
-+            Self.lastCatalog = knownCleanInstanceMethods
-+            Self.lastJoin = knownImpurePackageFunctions
-             visitor.knownProjectFunctions = knownProjectFunctions
-             visitor.knownMutatingMethods = knownMutatingMethods
-             visitor.knownDefaultedInitializerTypes = knownDefaultedInitializerTypes
+@@ -197,6 +201,8 @@ public final class SourcePatternDetector: SourcePatternDetectorProtocol, @unchec
+         visitor.knownValueTypes = knownValueTypes
+         visitor.knownImpurePackageFunctions = knownImpurePackageFunctions
+         visitor.knownCleanInstanceMethods = knownCleanInstanceMethods
++        Self.lastCatalog = knownCleanInstanceMethods
++        Self.lastJoin = knownImpurePackageFunctions
+         visitor.knownProjectFunctions = knownProjectFunctions
+         visitor.knownMutatingMethods = knownMutatingMethods
+         visitor.knownDefaultedInitializerTypes = knownDefaultedInitializerTypes

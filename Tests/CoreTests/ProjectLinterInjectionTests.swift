@@ -63,6 +63,7 @@ struct ProjectLinterInjectionTests {
         var executableSourcePaths: [String] = []
         var defaultMainActorSourcePaths: [String] = []
         var layerPolicies: [LayerPolicy] = []
+        var generatedFiles: [String: SourceFileSyntax] = [:]
 
         let issues: [LintIssue]
         private let lock = NSLock()
