@@ -124,7 +124,7 @@ enabled_only:
 excluded_paths:
   - "Tests/"
   - "Generated/"
-  - "**/*.generated.swift"
+  - "**/*Mocks.swift"
 
 # Exclude files by name, wherever they appear in the tree.
 # Matched against the file's basename only, and compared exactly —
@@ -187,11 +187,15 @@ rules:
 
 ### Path Matching Rules
 
+The top-level `excluded_paths` and a rule's own read a pattern the same way:
+
 | Pattern | Behavior |
 |---------|----------|
 | `Tests/` | Substring match — excludes any path containing `Tests/` |
-| `*.generated.swift` | Glob match against the full relative path |
-| `**/*.generated.swift` | Strip `**/`, then glob match against the filename only |
+| `Sources/*Mocks.swift` | Glob match against the full relative path. A `*` also matches `/`, so it reaches into subfolders |
+| `**/*Mocks.swift` | Strip `**/`, then glob match against the filename only |
+
+A pattern with a `*` has to match a file. Matching only a folder leaves nothing out: write `Mocks/`, not `**/Mocks`.
 
 ### Target Type
 

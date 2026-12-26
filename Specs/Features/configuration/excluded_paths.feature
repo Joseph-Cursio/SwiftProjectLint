@@ -128,11 +128,9 @@ Feature: Leaving files out with excluded_paths
         | Tests/AppTests.swift              |
         | UITests/LoginTests.swift          |
 
-  # The reference gives one set of matching rules for both lists, and its example of the top-level one has a **/ pattern.
-  # The top-level list looks for the pattern in the path as plain text, * included, so it leaves nothing out.
+  # The top-level list once looked for the pattern in the path as plain text, * included, so it left nothing out.
   Rule: The top-level excluded_paths reads a * as a rule's own list does
 
-    @wip @issue:353
     Scenario: A * at the top level
       Given the configuration file:
         """yaml
@@ -144,7 +142,6 @@ Feature: Leaving files out with excluded_paths
         | Tests/AppTests.swift     |
         | UITests/LoginTests.swift |
 
-    @wip @issue:353
     Scenario: A **/ at the top level
       Given the configuration file:
         """yaml
@@ -154,6 +151,21 @@ Feature: Leaving files out with excluded_paths
       When the project is linted
       Then force tries are reported in these files:
         | Sources/App.swift                 |
+        | Sources/Views/HomeViewModel.swift |
+        | Tests/AppTests.swift              |
+        | UITests/LoginTests.swift          |
+
+    # A folder that a pattern with no * matches is left out with everything in it.
+    Scenario: A folder whose name matches a **/ pattern is not left out
+      Given the configuration file:
+        """yaml
+        excluded_paths:
+          - "**/View*"
+        """
+      When the project is linted
+      Then force tries are reported in these files:
+        | Sources/App.swift                 |
+        | Sources/Views/HomeView.swift      |
         | Sources/Views/HomeViewModel.swift |
         | Tests/AppTests.swift              |
         | UITests/LoginTests.swift          |

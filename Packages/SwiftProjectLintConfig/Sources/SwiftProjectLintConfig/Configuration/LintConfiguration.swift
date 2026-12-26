@@ -280,7 +280,7 @@ public struct LintConfiguration: Sendable {
         }
     }
 
-    /// Matches a file path against an exclusion pattern.
+    /// Matches a file path against an exclusion pattern, from the top-level `excluded_paths` or a rule's own.
     ///
     /// Supports three styles:
     /// - `**/` prefix glob: `**/*View.swift` matches any file ending in `View.swift`
