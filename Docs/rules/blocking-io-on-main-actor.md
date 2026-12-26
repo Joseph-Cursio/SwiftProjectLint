@@ -71,6 +71,7 @@ Not read: settings from `.xcconfig` files, a synchronized folder's per-target ex
 ### Known Limitations
 - **Receivers are matched by method name, not type.** `contentsOfDirectory(atPath:)` is assumed to be `FileManager`, and `wait()` a blocking wait. An `async` method with the same name is fine as long as it is awaited.
 - **Closures passed to other APIs are assumed to run in place.** The rule can't see the declarations of the SDK or of a package, so a handler that one of them calls on a background queue is reported as if it ran on the main actor, unless it is listed above. Mark it `@Sendable` or suppress it with `// swiftprojectlint:disable:next blocking-io-on-main-actor`.
+- **A `@Sendable` closure kept in one of the project's own properties is still reported.** Only the parameters of written functions and initializers are read. So `downloader.onFinish = { … }`, and a closure passed to a struct's memberwise initializer, are taken to run on the main actor.
 - **Only synchronous `@Observable`/`ObservableObject` members are inferred.** With Swift 6.2's `NonisolatedNonsendingByDefault`, an unannotated model's `async` method runs on its caller's actor, often the main one. The rule can't see that setting, so those calls are not reported.
 - **Types are matched by simple name.** Two types with one name in different modules share an entry.
 
