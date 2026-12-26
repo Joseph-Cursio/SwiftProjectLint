@@ -33,7 +33,8 @@ private final class ExternalMacroModuleCollector: SyntaxVisitor {
 /// importing target and about the dependency's module name, so the rule declines when either is in
 /// doubt:
 /// - The importing target has no Swift files in the run: it is not a Swift target, or they are all generated. Files
-///   under `excluded_paths` are in the run, as evidence only.
+///   under `excluded_paths` are in the run, as evidence only. So are generated files, but only for what they
+///   import: a target or dependency that has no other files is not judged.
 /// - The dependency has no Swift files in the run. A C target's module name comes from its module
 ///   map, not its target name, so `import zlib` can be how `CZlib` is used.
 /// - The dependency is an executable, plugin, system library or binary target. A test target can
@@ -46,7 +47,9 @@ private final class ExternalMacroModuleCollector: SyntaxVisitor {
 final class UnusedTargetDependencyVisitor: CrossFileVisitorBase, CrossFilePatternVisitorProtocol {
 
     func finalizeAnalysis() {
-        let graph = PackageGraph(fileCache: fileCache)
+        // A generated manifest stays out: nothing is reported in a generated file.
+        let generatedSources = generatedFiles.filter { PackageManifest.isManifestFile($0.key) == false }
+        let graph = PackageGraph(fileCache: fileCache.merging(generatedSources) { walked, _ in walked })
         for node in graph.nodes {
             analyze(node, in: graph)
         }
@@ -59,7 +62,7 @@ final class UnusedTargetDependencyVisitor: CrossFileVisitorBase, CrossFilePatter
 
         for target in package.manifest.targets where target.kind != .plugin {
             guard let dependencies = target.dependencies,
-                  let files = package.filesByTarget[target.name], files.isEmpty == false else {
+                  let files = package.filesByTarget[target.name], hasHandWrittenFile(files) else {
                 continue
             }
 
@@ -130,7 +133,11 @@ final class UnusedTargetDependencyVisitor: CrossFileVisitorBase, CrossFilePatter
         in package: PackageTargetSources.Package
     ) -> Bool {
         guard dependency.kind == .regular || dependency.kind == .macro else { return false }
-        return package.filesByTarget[dependency.name]?.isEmpty == false
+        return hasHandWrittenFile(package.filesByTarget[dependency.name] ?? [])
+    }
+
+    private func hasHandWrittenFile(_ files: [String]) -> Bool {
+        files.contains { fileCache[$0] != nil }
     }
 
     /// The modules named by `#externalMacro(module: "…")` in `files` — how a library uses the macro
@@ -138,7 +145,7 @@ final class UnusedTargetDependencyVisitor: CrossFileVisitorBase, CrossFilePatter
     private func externalMacroModules(in files: [String]) -> Set<String> {
         let collector = ExternalMacroModuleCollector(viewMode: .sourceAccurate)
         for file in files {
-            if let source = fileCache[file] {
+            if let source = fileCache[file] ?? generatedFiles[file] {
                 collector.walk(source)
             }
         }

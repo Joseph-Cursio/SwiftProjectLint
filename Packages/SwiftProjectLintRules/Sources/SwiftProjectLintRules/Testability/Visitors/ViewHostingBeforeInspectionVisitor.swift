@@ -130,29 +130,18 @@ final class ViewHostingBeforeInspectionVisitor: BasePatternVisitor {
     /// single-file run that has no way to know better. When it is present but empty the
     /// project genuinely has no such view, and silence is the right answer.
     ///
-    /// Matching is per **file**, not per function: the view under test is often built by a
-    /// helper elsewhere in the same test file, so a function-scoped check would miss the
-    /// cases that matter. A test file naming one of these views anywhere is enough.
+    /// The view under test is often built by a helper elsewhere in the same test file, so its
+    /// name needn't be in the function. `TestSubjectReach` finds the names that count: the
+    /// function's, and those of everything in the file that it uses.
     func exercisesAViewThatCanTrap(_ node: FunctionDeclSyntax) -> Bool {
         guard let catalog = knownObservableEnvironmentViews else { return true }
         guard !catalog.isEmpty else { return false }
-        return !identifiersInFile(containing: node).isDisjoint(with: catalog)
+        let reach = cachedReach ?? TestSubjectReach(file: node.root)
+        cachedReach = reach
+        return !reach.names(from: node).isDisjoint(with: catalog)
     }
 
-    /// Every identifier token in the file, computed once per visitor instance.
-    private func identifiersInFile(containing node: FunctionDeclSyntax) -> Set<String> {
-        if let cached = cachedFileIdentifiers { return cached }
-        var found: Set<String> = []
-        for token in node.root.tokens(viewMode: .sourceAccurate) {
-            if case .identifier(let text) = token.tokenKind {
-                found.insert(text)
-            }
-        }
-        cachedFileIdentifiers = found
-        return found
-    }
-
-    private var cachedFileIdentifiers: Set<String>?
+    private var cachedReach: TestSubjectReach?
 
     // MARK: - Detection
 

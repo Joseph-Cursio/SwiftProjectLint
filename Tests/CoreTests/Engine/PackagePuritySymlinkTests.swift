@@ -123,7 +123,8 @@ struct PackagePuritySymlinkTests {
         let callers = canonical + "/Sources/Lib/Callers.swift"
 
         let shared = await ProjectLinter.parseOnce(
-            .init(reportable: [], evidenceOnly: [], constructionUniverse: [real, link, callers]), projectRoot: root
+            .init(reportable: [], evidenceOnly: [], generated: [], constructionUniverse: [real, link, callers]),
+            projectRoot: root
         )
         for order in [[real, link, callers], [link, real, callers]] {
             let kept = ProjectLinter.constructionSources(order, in: shared).map(\.relativePath)

@@ -47,6 +47,8 @@ public protocol SourcePatternDetectorProtocol {
     /// Members declared in extensions, so a per-file visitor can tell a type has members it
     /// cannot see.
     var knownExtensionMembers: ExtensionMemberCatalog { get set }
+    /// The generic parameters and associated types an extension sees and does not declare.
+    var knownPlaceholderTypes: PlaceholderTypeCatalog { get set }
     /// Value types whose entire content is a single closure, which are already injection seams.
     var knownClosureWrapperTypes: ClosureWrapperTypeCatalog { get set }
     /// For each non-`Equatable` value type, whether a bare `: Equatable` would synthesize.

@@ -1,12 +1,12 @@
 diff --git a/Packages/SwiftProjectLintEngine/Sources/SwiftProjectLintEngine/ProjectLinter+PreScan.swift b/Packages/SwiftProjectLintEngine/Sources/SwiftProjectLintEngine/ProjectLinter+PreScan.swift
-index 13aacc12..13b4ee1c 100644
+index 2b68bc2..e503311 100644
 --- a/Packages/SwiftProjectLintEngine/Sources/SwiftProjectLintEngine/ProjectLinter+PreScan.swift
 +++ b/Packages/SwiftProjectLintEngine/Sources/SwiftProjectLintEngine/ProjectLinter+PreScan.swift
-@@ -178,6 +178,7 @@ extension ProjectLinter {
+@@ -201,6 +201,7 @@ extension ProjectLinter {
          resolved.knownProtocolTypes = collected.protocols
          resolved.knownEquatableTypes = collected.equatable
          resolved.knownValueTypes = collected.values
 +        resolved.knownCleanInstanceMethods = collected.cleanInstanceMethods
          resolved.knownExtensionMembers = collected.extensionMembers
+         resolved.knownPlaceholderTypes = collected.placeholderTypes
          resolved.knownClosureWrapperTypes = collected.closureWrapperTypes
-         resolved.knownEquatableRemedies = collected.equatableRemedies

@@ -139,6 +139,9 @@ struct ProtocolClientIndex {
     /// Every base name referenced by an expression in the run. A member of `extension P` is
     /// live — its calls count — when its name is referenced anywhere.
     var referencedNames: Set<String> = []
+    /// The members used on a variable whose type isn't written and can't be told. The value may be of any protocol,
+    /// so a requirement one of these matches may be in use.
+    var usesOnUnknown: Set<MemberUse> = []
 
     /// Builds the index from every file of the run, in a fixed order.
     static func build(from sources: [(path: String, tree: SourceFileSyntax)]) -> Self {
@@ -159,6 +162,7 @@ struct ProtocolClientIndex {
             index.clients = walker.clients
             index.opaqueSites.merge(walker.opaqueSites) { first, _ in first }
             index.referencedNames.formUnion(walker.referencedNames)
+            index.usesOnUnknown.formUnion(walker.usesOnUnknown)
         }
         return index
     }

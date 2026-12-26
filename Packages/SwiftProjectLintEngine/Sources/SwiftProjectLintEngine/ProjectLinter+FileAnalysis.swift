@@ -134,6 +134,7 @@ extension ProjectLinter {
         /// Per type, the member names its `extension` blocks declare — the pre-scan's answer to
         /// "is part of this type in another file?". See `ExtensionMemberCatalog`.
         let extensionMembers: ExtensionMemberCatalog
+        let placeholderTypes: PlaceholderTypeCatalog
         let closureWrapperTypes: ClosureWrapperTypeCatalog
         let equatableRemedies: EquatableRemedyCatalog
         let cleanInstanceMethods: CleanInstanceMethodCatalog
@@ -187,6 +188,7 @@ extension ProjectLinter {
             impurePackageFunctions: env.impurePackageFunctions,
             defaultedInitializerTypes: env.defaultedInitializerTypes,
             extensionMembers: env.extensionMembers,
+            placeholderTypes: env.placeholderTypes,
             closureWrapperTypes: env.closureWrapperTypes,
             equatableRemedies: env.equatableRemedies,
             cleanInstanceMethods: env.cleanInstanceMethods,
@@ -222,6 +224,7 @@ extension ProjectLinter {
         impurePackageFunctions: ImpurePackageFunctions = .empty,
         defaultedInitializerTypes: Set<String> = [],
         extensionMembers: ExtensionMemberCatalog = .empty,
+        placeholderTypes: PlaceholderTypeCatalog = .empty,
         closureWrapperTypes: ClosureWrapperTypeCatalog = .empty,
         equatableRemedies: EquatableRemedyCatalog = .empty,
         cleanInstanceMethods: CleanInstanceMethodCatalog = .empty,
@@ -260,6 +263,7 @@ extension ProjectLinter {
         det.knownImpurePackageFunctions = impurePackageFunctions
         det.knownDefaultedInitializerTypes = defaultedInitializerTypes
         det.knownExtensionMembers = extensionMembers
+        det.knownPlaceholderTypes = placeholderTypes
         det.knownClosureWrapperTypes = closureWrapperTypes
         det.knownEquatableRemedies = equatableRemedies
         det.knownCleanInstanceMethods = cleanInstanceMethods

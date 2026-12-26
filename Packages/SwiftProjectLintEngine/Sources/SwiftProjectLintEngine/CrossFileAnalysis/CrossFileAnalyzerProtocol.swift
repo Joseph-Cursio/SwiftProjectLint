@@ -30,6 +30,10 @@ public protocol CrossFileAnalyzerProtocol: AnyObject {
     /// every file at once, which only the cross-file pass has.
     var layerPolicies: [LayerPolicy] { get set }
 
+    /// The run's generated files, by relative path, set by `ProjectLinter` and forwarded to each cross-file
+    /// visitor. They aren't among the project files: see `CrossFileVisitorBase.generatedFiles`.
+    var generatedFiles: [String: SourceFileSyntax] { get set }
+
     /// Detects cross-file patterns filtered by category.
     func detectCrossFilePatterns(
         projectFiles: [ProjectFile],

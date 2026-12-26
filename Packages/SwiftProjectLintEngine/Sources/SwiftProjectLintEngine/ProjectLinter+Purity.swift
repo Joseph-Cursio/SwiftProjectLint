@@ -23,6 +23,9 @@ extension ProjectLinter {
         /// Files excluded from reporting by `excluded_paths` / `excluded_filenames` that still
         /// inform cross-file analysis.
         let evidenceOnly: [String]
+        /// Machine-written files (`isGeneratedFile`), excluded ones included. No rule reports on them or walks
+        /// them; `Unused Target Dependency` reads their imports.
+        let generated: [String]
         /// Every Swift file under the root with no reporting filter at all — generated and excluded
         /// files included, and the nested packages the root compiles (`compiledByRoot`).
         /// `PackagePurity` keeps the production sources among them; see `ConstructionUniverse`.

@@ -111,9 +111,9 @@ extension ComputedPropertyViewVisitor {
     /// `isExpanded.toggle()` and therefore **never once fired** — `isExpanded = true` was gated and
     /// `isExpanded.toggle()` was reported, the same mutation under two spellings.
     ///
-    /// `assignedNames` had already hit this and worked around it in place, re-inserting the
-    /// element's own name after calling here. That workaround is now redundant and is kept only
-    /// because it also handles a member access this function deliberately does not.
+    /// The scan for assignments had already hit this and worked around it in place, re-inserting the
+    /// element's own name after calling here (`StateMutations.names`). That workaround is now redundant
+    /// and is kept only because it also handles a member access this function deliberately does not.
     static func referencedNames(in node: Syntax) -> Set<String> {
         var names: Set<String> = []
         insertReference(at: node, into: &names)

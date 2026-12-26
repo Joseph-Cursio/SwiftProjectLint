@@ -35,7 +35,8 @@ enum ClosureHandOff: Equatable {
     case elsewhere
     /// `Task { }`: the caller's actor, if it has one.
     case task
-    /// Run in place, or nothing says otherwise: `map`, `withAnimation`, a `Button` action.
+    /// Run in place, or nothing here says otherwise: `map`, `withAnimation`, a `Button` action. `BackgroundCallbacks`
+    /// knows more.
     case inherits
 
     private static let mainActorCallees: [String: String] = [
@@ -73,6 +74,11 @@ enum ClosureHandOff: Equatable {
         return elsewhereMembers.contains(member.declName.baseName.text) ? .elsewhere : .inherits
     }
 
+    /// Whether a call runs what it is given on the main actor, as `DispatchQueue.main.async(execute: work)` does.
+    static func isMainActorCall(_ call: FunctionCallExprSyntax) -> Bool {
+        nameChain(call.calledExpression).map { mainActorCallees[$0] != nil } ?? false
+    }
+
     /// `DispatchQueue.main.async` for a callee made only of names, `nil` for anything else.
     ///
     /// Never the callee's source text: in a modifier chain the callee of `.onAppear { }` is the
@@ -98,7 +104,7 @@ enum ClosureHandOff: Equatable {
 
     /// The call `closure` is an argument to, trailing or labeled. `nil` for a closure called in
     /// place (`{ … }()`) or stored in a variable.
-    private static func receivingCall(of closure: ClosureExprSyntax) -> FunctionCallExprSyntax? {
+    static func receivingCall(of closure: ClosureExprSyntax) -> FunctionCallExprSyntax? {
         if let call = closure.parent?.as(FunctionCallExprSyntax.self) {
             return call.trailingClosure?.id == closure.id ? call : nil
         }
@@ -129,14 +135,16 @@ final class MainActorBlockingCallScanner: SyntaxVisitor {
     private(set) var findings: [Finding] = []
 
     private let table: MainActorTypeTable
+    private let callbacks: BackgroundCallbacks
     private let fileDefaultsToMainActor: Bool
     private let fileContext: ExecutionContext
     private var stack: [ExecutionContext] = []
 
     private var current: ExecutionContext { stack.last ?? fileContext }
 
-    init(table: MainActorTypeTable, fileDefaultsToMainActor: Bool) {
+    init(table: MainActorTypeTable, callbacks: BackgroundCallbacks, fileDefaultsToMainActor: Bool) {
         self.table = table
+        self.callbacks = callbacks
         self.fileDefaultsToMainActor = fileDefaultsToMainActor
         fileContext = fileDefaultsToMainActor
             ? .mainActor("its target defaults to MainActor isolation") : .elsewhere
@@ -316,6 +324,9 @@ final class MainActorBlockingCallScanner: SyntaxVisitor {
             return .mainActor("it runs \(place)")
 
         case .elsewhere:
+            return .elsewhere
+
+        case .inherits where callbacks.receives(closure):
             return .elsewhere
 
         case .task, .inherits:

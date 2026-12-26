@@ -44,6 +44,20 @@ Feature: Synchronous Network Call
 
   Rule: A local file, or no address at all, is not
 
+    Scenario Outline: In a variable with a general name: <name>
+      Given the Swift file:
+        """swift
+        let data = try Data(contentsOf: <name>)
+        """
+      When the file is checked for "Synchronous Network Call"
+      Then nothing is reported
+
+      Examples:
+        | name        |
+        | url         |
+        | manifestURL |
+        | item.url    |
+
     Scenario: The non-violating examples
       Given the Swift file:
         """swift
