@@ -7,7 +7,8 @@ import Testing
 /// exclusion patterns, and `applyExcludedPaths(_:)` reads it back in.
 ///
 /// This is the GUI's save/load boundary. A user unchecks some folders, the
-/// selection is persisted to `.swiftprojectlint.yml` as `excluded_paths`, and on
+/// selection is persisted to `.swiftprojectlint.yml` as `excluded_paths` (by way
+/// of `excludedPaths(keeping:)`, see `DirectoryNodeKeepingPatternsTests`), and on
 /// the next launch the tree is rebuilt from that list. If the pair is not a
 /// faithful round-trip, the app silently reopens with a *different* selection
 /// than the one that was saved — and the visible symptom is not an error but a
@@ -155,8 +156,8 @@ struct DirectoryNodeExclusionRoundTripTests {
     /// **L4.5 — applying no patterns is a no-op.**
     ///
     /// The empty-input guard matters more than it looks: without it,
-    /// `applyExcludedPaths([])` would still run `recomputeAllDescendantStates()`
-    /// over the whole tree. That is not obviously harmful, but it is a
+    /// `applyExcludedPaths([])` would still recompute states over
+    /// the whole tree. That is not obviously harmful, but it is a
     /// state-rewriting pass triggered by a call that promised to do nothing.
     @Test
     func applyingNoPatternsChangesNothing() async {
@@ -210,12 +211,10 @@ struct DirectoryNodeExclusionRoundTripTests {
 
     /// The root's empty `id` is the pair's one genuinely dangerous input.
     ///
-    /// The writer emits `""` for an unchecked root, and the reader matches with
-    /// `nodePath.hasPrefix(pattern)` — and *every* string has `""` as a prefix.
-    /// So the empty pattern is load-bearing: it means "exclude everything", and
-    /// it round-trips only because that is also what it meant on the way out.
-    /// Pinned explicitly because it is one edit away from meaning "exclude
-    /// nothing".
+    /// The writer emits `""` for an unchecked root, and the reader takes it to mean
+    /// "exclude everything" as a case of its own. A run doesn't: to it, an empty
+    /// pattern matches nothing, which is why the app saves `*` instead. Pinned so
+    /// that a file an earlier version saved still opens as it was left.
     @Test
     func anEmptyPatternExcludesTheEntireTree() {
         let tree = Self.makeTree()

@@ -70,6 +70,9 @@ struct ContentView: View {
             .onChange(of: viewModel.ruleExclusions) {
                 viewModel.updateDirtyState()
             }
+            .onChange(of: viewModel.enabledRuleNames) {
+                viewModel.updateDirtyState()
+            }
             .onAppear { wirePatternRegistry() }
             .onChange(of: systemComponents.patternRegistry != nil) { _, isReady in
                 if isReady { wirePatternRegistry() }
@@ -118,14 +121,8 @@ struct ContentView: View {
             projectPath: viewModel.selectedDirectory,
             treeVersion: viewModel.treeVersion,
             onToggle: viewModel.toggleDirectoryNode,
-            onCheckAll: {
-                tree.setChecked(true)
-                viewModel.treeVersion += 1
-            },
-            onUncheckAll: {
-                tree.setChecked(false)
-                viewModel.treeVersion += 1
-            }
+            onCheckAll: { viewModel.setAllDirectories(checked: true) },
+            onUncheckAll: { viewModel.setAllDirectories(checked: false) }
         )
     }
 

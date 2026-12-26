@@ -229,4 +229,64 @@ struct LintConfigurationWriterTests {
         let last = try #require(ruleLines.last)
         #expect(last.contains("Print Statement"))
     }
+
+    private func reloaded(_ config: LintConfiguration) throws -> LintConfiguration {
+        let tempFile = NSTemporaryDirectory() + "roundtrip-\(UUID().uuidString).yml"
+        defer { try? FileManager.default.removeItem(atPath: tempFile) }
+        try LintConfigurationWriter.render(config).write(toFile: tempFile, atomically: true, encoding: .utf8)
+        return LintConfigurationLoader.load(from: tempFile)
+    }
+
+    @Test("round-trip: write then load preserves every other key")
+    func roundTripOtherKeys() throws {
+        let loaded = try reloaded(LintConfiguration(
+            excludedFilenames: ["Constants.swift", "Deprecations.swift"],
+            architecturalLayers: [
+                LayerPolicy(name: "core", paths: ["Core/"], allowedImports: [], mayDependOn: []),
+                LayerPolicy(
+                    name: "domain", paths: ["Domain/", "UseCases/"], forbiddenImports: ["UIKit"],
+                    forbiddenTypes: ["URLSession"], allowedImports: ["Foundation"], mayDependOn: ["core"]
+                ),
+                LayerPolicy(name: "ui: \"new\" #1", paths: ["UI/"]),
+            ],
+            enabledFrameworkAllowlists: ["Foundation", "Logging"],
+            includeNestedPackages: true
+        ))
+        #expect(loaded.excludedFilenames == ["Constants.swift", "Deprecations.swift"])
+        #expect(loaded.enabledFrameworkAllowlists == ["Foundation", "Logging"])
+        #expect(loaded.includeNestedPackages)
+        #expect(loaded.architecturalLayers.map(\.name) == ["core", "domain", "ui: \"new\" #1"])
+        let core = loaded.architecturalLayers[0]
+        // An empty allowlist admits nothing, and a missing one admits everything.
+        #expect(core.allowedImports?.isEmpty == true)
+        #expect(core.mayDependOn?.isEmpty == true)
+        let domain = loaded.architecturalLayers[1]
+        #expect(domain.paths == ["Domain/", "UseCases/"])
+        #expect(domain.forbiddenImports == ["UIKit"])
+        #expect(domain.forbiddenTypes == ["URLSession"])
+        #expect(domain.allowedImports == ["Foundation"])
+        #expect(domain.mayDependOn == ["core"])
+        #expect(loaded.architecturalLayers[2].allowedImports == nil)
+        #expect(loaded.architecturalLayers[2].mayDependOn == nil)
+    }
+
+    @Test("round-trip: an empty list is not a missing one")
+    func roundTripEmptyLists() throws {
+        let loaded = try reloaded(LintConfiguration(enabledOnlyRules: [], enabledFrameworkAllowlists: []))
+        #expect(loaded.enabledOnlyRules?.isEmpty == true)
+        #expect(loaded.enabledFrameworkAllowlists?.isEmpty == true)
+    }
+
+    @Test("round-trip: quotes, backslashes and line breaks in a pattern")
+    func roundTripSpecialCharacters() throws {
+        let patterns = [
+            #"Old \"Code\"/"#, #"Odd\[1]/*"#, "Tab\tand\nline", "# not a comment", "- x: y", "Icon\r/", "a\r\nb",
+            "a \u{2028} b", "a \u{2029} b", "\u{0}\u{1B}\u{7F}\u{85}\u{2028}\u{FEFF}\u{FFFE}",
+        ]
+        let loaded = try reloaded(LintConfiguration(
+            excludedPaths: patterns, ruleOverrides: [.forceTry: .init(excludedPaths: patterns)]
+        ))
+        #expect(loaded.excludedPaths == patterns)
+        #expect(loaded.ruleOverrides[.forceTry]?.excludedPaths == patterns)
+    }
 }

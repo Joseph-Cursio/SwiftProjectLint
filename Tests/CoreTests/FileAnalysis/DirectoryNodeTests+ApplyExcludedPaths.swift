@@ -40,8 +40,8 @@ extension DirectoryNodeTests {
         let root = makeTree()
         root.applyExcludedPaths(["Sources/App/", "Sources/Core/"])
 
-        // Both children of Sources are unchecked => Sources should be unchecked
-        #expect(root.children[0].checkState == .unchecked)
+        // Both children of Sources are unchecked, but the files directly in it are still linted
+        #expect(root.children[0].checkState == .mixed)
         // Root has unchecked Sources and checked Tests => mixed
         #expect(root.checkState == .mixed)
     }
@@ -139,9 +139,9 @@ extension DirectoryNodeTests {
         nodeC.setChecked(false)
         nodeC.recomputeAncestorStates()
 
-        // Single-child chain: all ancestors should be unchecked
-        #expect(nodeB.checkState == .unchecked)
-        #expect(nodeA.checkState == .unchecked)
-        #expect(root.checkState == .unchecked)
+        // Single-child chain: the files directly in each ancestor are still linted
+        #expect(nodeB.checkState == .mixed)
+        #expect(nodeA.checkState == .mixed)
+        #expect(root.checkState == .mixed)
     }
 }

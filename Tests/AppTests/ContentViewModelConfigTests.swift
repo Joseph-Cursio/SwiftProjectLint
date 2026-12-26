@@ -240,8 +240,8 @@ struct ContentViewModelConfigTests {
         viewModel.selectedDirectory = tempDir.path
         viewModel.loadConfigFromProject()
 
-        // Re-enable Force Try — now differs from loaded config
-        viewModel.enabledRuleNames.insert(.forceTry)
+        // Another rule than the file's
+        viewModel.enabledRuleNames.remove(.magicNumber)
         viewModel.updateDirtyState()
         #expect(viewModel.configIsDirty)
     }

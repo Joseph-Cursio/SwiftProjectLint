@@ -58,16 +58,20 @@ public final class DirectoryNode: Identifiable, @unchecked Sendable {
     public func recomputeAncestorStates() {
         var current = parent
         while let node = current {
-            let allChecked = node.children.allSatisfy { $0.checkState == .checked }
-            let allUnchecked = node.children.allSatisfy { $0.checkState == .unchecked }
-            if allChecked {
-                node.checkState = .checked
-            } else if allUnchecked {
-                node.checkState = .unchecked
-            } else {
-                node.checkState = .mixed
-            }
+            node.recomputeFromChildren()
             current = node.parent
+        }
+    }
+
+    /// Sets this node's state from its children's.
+    ///
+    /// Children that are all unchecked don't uncheck it: the files directly in it are still linted, so it is `.mixed`
+    /// until it is unchecked itself, by a click or by a pattern.
+    private func recomputeFromChildren() {
+        if children.allSatisfy({ $0.checkState == .checked }) {
+            checkState = .checked
+        } else if checkState != .unchecked || children.contains(where: { $0.checkState != .unchecked }) {
+            checkState = .mixed
         }
     }
 
@@ -87,7 +91,7 @@ public final class DirectoryNode: Identifiable, @unchecked Sendable {
     private func collectExcluded(into result: inout [String]) {
         if checkState == .unchecked {
             // Emit this path; skip children (parent exclusion is sufficient)
-            result.append(id.isEmpty ? "" : id + "/")
+            result.append(path)
             return
         }
         // If checked or mixed, recurse into children
@@ -96,42 +100,51 @@ public final class DirectoryNode: Identifiable, @unchecked Sendable {
         }
     }
 
-    // MARK: - Apply Loaded Config
-
-    /// Unchecks nodes whose paths match any of the given exclusion patterns,
-    /// then recomputes ancestor states.
-    public func applyExcludedPaths(_ paths: [String]) {
-        guard paths.isEmpty == false else { return }
-        applyExclusions(paths)
-        recomputeAllDescendantStates()
+    /// The `excluded_paths` to use for this tree, given the patterns it was loaded with.
+    ///
+    /// A loaded pattern stays as it was written unless a folder it leaves out has been checked since. That includes a
+    /// pattern no folder shows, such as `**/*Mocks.swift` or a file's name. The folders unchecked since are added after
+    /// them, as `Tests/*` rather than `Tests/`, which would leave out `UITests` too.
+    ///
+    /// The tree doesn't hold every folder (see `DirectoryScanner`). When `Generated/` is given up because one folder
+    /// of that name was checked, the others in the tree stay out by their own paths, but one the scan didn't reach
+    /// is linted.
+    public func excludedPaths(keeping loaded: [String]) -> [String] {
+        let nodes = allNodes()
+        // An empty pattern is how the unchecked root was once saved, and it leaves nothing out.
+        let kept = loaded.filter { pattern in
+            pattern.isEmpty == false && nodes.contains { node in
+                node.checkState != .unchecked && LintConfiguration.leavesOut(folder: node.path, pattern: pattern)
+            } == false
+        }
+        let added = computeExcludedPaths().filter { folder in
+            kept.contains { LintConfiguration.leavesOut(folder: folder, pattern: $0) } == false
+        }
+        return kept + added.map { LintConfiguration.globEscaped($0) + "*" }
     }
 
-    private func applyExclusions(_ paths: [String]) {
-        let nodePath = id.isEmpty ? "" : id + "/"
-        if paths.contains(where: { nodePath.hasPrefix($0) || nodePath == $0 }) {
+    /// The path as patterns are compared with it: from the root, ending in `/`, and empty for the root itself.
+    private var path: String {
+        id.isEmpty ? "" : id + "/"
+    }
+
+    // MARK: - Apply Loaded Config
+
+    /// Unchecks the nodes that the given exclusion patterns leave out entirely, as a run would.
+    ///
+    /// A node whose children are all left out, but which no pattern leaves out itself, is `.mixed`: the files directly
+    /// in it are still linted.
+    public func applyExcludedPaths(_ paths: [String]) {
+        guard paths.isEmpty == false else { return }
+        if paths.contains(where: { $0.isEmpty || LintConfiguration.leavesOut(folder: path, pattern: $0) }) {
             setChecked(false)
             return
         }
         for child in children {
-            child.applyExclusions(paths)
-        }
-    }
-
-    /// Recomputes states bottom-up for the entire tree.
-    private func recomputeAllDescendantStates() {
-        for child in children {
-            child.recomputeAllDescendantStates()
+            child.applyExcludedPaths(paths)
         }
         if children.isEmpty == false {
-            let allChecked = children.allSatisfy { $0.checkState == .checked }
-            let allUnchecked = children.allSatisfy { $0.checkState == .unchecked }
-            if allChecked {
-                checkState = .checked
-            } else if allUnchecked {
-                checkState = .unchecked
-            } else {
-                checkState = .mixed
-            }
+            recomputeFromChildren()
         }
     }
 

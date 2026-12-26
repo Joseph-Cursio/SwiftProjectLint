@@ -53,6 +53,13 @@ class ContentViewModel {
     /// The configuration as loaded from the YAML file (for dirty tracking).
     private var loadedConfig: LintConfiguration?
 
+    /// The rules that were selected when the project's configuration file was loaded or saved, or `nil` when there is
+    /// no such file.
+    ///
+    /// The selection is the app's own, not read from the file, so it may differ from the file's rule lists before
+    /// anything is changed. Only a selection changed since then replaces those lists.
+    private var rulesAtLoad: Set<RuleIdentifier>?
+
     /// Injected reference to the pattern registry from SystemComponents.
     var patternRegistry: SourcePatternRegistryProtocol?
 
@@ -69,6 +76,9 @@ class ContentViewModel {
 
     /// Directory tree for the selected project. Populated on folder selection.
     var directoryTree: DirectoryNode?
+
+    /// The scan that fills in `directoryTree`.
+    @ObservationIgnored private(set) var treeScan: Task<Void, Never>?
 
     /// Incremented on every tree toggle to force SwiftUI refresh.
     var treeVersion: Int = 0
@@ -149,32 +159,36 @@ class ContentViewModel {
 
     // MARK: - Configuration
 
+    /// The selected project's configuration file.
+    private var configFileURL: URL {
+        URL(fileURLWithPath: selectedDirectory).appendingPathComponent(configPersistence.defaultFileName)
+    }
+
     /// Loads rule exclusions from a `.swiftprojectlint.yml` in the project directory.
     func loadConfigFromProject() {
         guard !selectedDirectory.isEmpty else { return }
         let config = configPersistence.load(projectRoot: selectedDirectory)
         loadedConfig = config
+        rulesAtLoad = FileManager.default.fileExists(atPath: configFileURL.path) ? selectedRules : nil
 
         // Populate ruleExclusions from the loaded config's per-rule overrides
-        var exclusions: [RuleIdentifier: RuleExclusions] = [:]
-        for (rule, override) in config.ruleOverrides {
-            var exc = RuleExclusions()
-            exc.excludeTests = override.excludedPaths.contains { $0.contains("Tests/") }
-            exc.excludeViews = override.excludedPaths.contains { $0.contains("*View.swift") }
-            exclusions[rule] = exc
-        }
-        ruleExclusions = exclusions
+        ruleExclusions = config.ruleOverrides.mapValues { RuleExclusions.shown(by: $0.excludedPaths) }
         configIsDirty = false
 
-        // Scan directory tree and apply loaded exclusions
+        // Scan directory tree and apply loaded exclusions. Until that is done there is no tree, rather than the last
+        // project's.
+        directoryTree = nil
         scanDirectoryTree(excludedPaths: config.excludedPaths)
     }
 
     /// Scans the project directory structure and builds the check tree.
     func scanDirectoryTree(excludedPaths: [String] = []) {
         guard selectedDirectory.isEmpty == false else { return }
-        Task {
+        treeScan?.cancel()
+        treeScan = Task {
             let tree = await DirectoryScanner.scan(rootPath: selectedDirectory)
+            // A later scan took its place.
+            guard Task.isCancelled == false else { return }
             if excludedPaths.isEmpty == false {
                 tree.applyExcludedPaths(excludedPaths)
             }
@@ -189,45 +203,76 @@ class ContentViewModel {
         node.setChecked(newState)
         node.recomputeAncestorStates()
         treeVersion += 1
+        updateDirtyState()
     }
 
-    /// Returns excluded directory paths derived from the tree state.
-    func computeExcludedPathsFromTree() -> [String] {
-        directoryTree?.computeExcludedPaths() ?? []
+    /// Checks or unchecks every directory.
+    func setAllDirectories(checked: Bool) {
+        directoryTree?.setChecked(checked)
+        treeVersion += 1
+        updateDirtyState()
     }
 
-    /// Builds a `LintConfiguration` from the current GUI state.
+    /// The top-level `excluded_paths`: the loaded ones, changed by what was checked and unchecked in the tree since.
+    private func excludedPaths() -> [String] {
+        let loaded = loadedConfig?.excludedPaths ?? []
+        return directoryTree?.excludedPaths(keeping: loaded) ?? loaded
+    }
+
+    /// The per-rule overrides: the loaded ones, with each rule's checkboxes applied to its `excluded_paths`.
+    private func ruleOverrides() -> [RuleIdentifier: LintConfiguration.RuleOverride] {
+        var overrides = loadedConfig?.ruleOverrides ?? [:]
+        for rule in Set(overrides.keys).union(ruleExclusions.keys) {
+            let loaded = overrides[rule]
+            overrides[rule] = LintConfiguration.RuleOverride(
+                severity: loaded?.severity,
+                excludedPaths: (ruleExclusions[rule] ?? RuleExclusions()).applied(to: loaded?.excludedPaths ?? [])
+            )
+        }
+        return Self.withoutEmpty(overrides)
+    }
+
+    private static func withoutEmpty(
+        _ overrides: [RuleIdentifier: LintConfiguration.RuleOverride]
+    ) -> [RuleIdentifier: LintConfiguration.RuleOverride] {
+        overrides.filter { $0.value.severity != nil || $0.value.excludedPaths.isEmpty == false }
+    }
+
+    /// Builds a `LintConfiguration` from the current GUI state, and from the loaded one for all that the GUI doesn't
+    /// show. It is used for a run as well as for saving, so what is dropped here is ignored by the one and deleted by
+    /// the other.
     private func buildConfiguration() -> LintConfiguration {
-        // Compute disabled rules (all rules not in enabledRuleNames)
-        let disabledRules = RuleIdentifier.selectableRules.subtracting(enabledRuleNames)
-
-        // Build per-rule overrides from exclusion checkboxes
-        var overrides: [RuleIdentifier: LintConfiguration.RuleOverride] = [:]
-        for (rule, exclusion) in ruleExclusions {
-            var paths: [String] = []
-            if exclusion.excludeTests { paths.append("Tests/") }
-            if exclusion.excludeViews { paths.append("**/*View.swift") }
-            if !paths.isEmpty {
-                overrides[rule] = LintConfiguration.RuleOverride(excludedPaths: paths)
-            }
-        }
-
-        // Preserve any severity overrides from the loaded config
-        if let loaded = loadedConfig {
-            for (rule, override) in loaded.ruleOverrides where override.severity != nil {
-                let existing = overrides[rule]
-                overrides[rule] = LintConfiguration.RuleOverride(
-                    severity: override.severity,
-                    excludedPaths: existing?.excludedPaths ?? override.excludedPaths
-                )
-            }
-        }
-
+        let loaded = loadedConfig ?? .default
+        let rules = ruleLists(replacing: loaded)
         return LintConfiguration(
-            disabledRules: disabledRules,
-            excludedPaths: computeExcludedPathsFromTree(),
-            ruleOverrides: overrides
+            disabledRules: rules.disabled,
+            enabledOnlyRules: rules.enabledOnly,
+            excludedPaths: excludedPaths(),
+            excludedFilenames: loaded.excludedFilenames,
+            ruleOverrides: ruleOverrides(),
+            architecturalLayers: loaded.architecturalLayers,
+            enabledFrameworkAllowlists: loaded.enabledFrameworkAllowlists,
+            includeNestedPackages: loaded.includeNestedPackages
         )
+    }
+
+    /// The file's rule lists, or the selected rules once the selection was changed, written the way the file already
+    /// lists them. `enabled_only` also turns on the opt-in rules among them, so it isn't used for a selection of every
+    /// rule, which is the default.
+    private func ruleLists(
+        replacing loaded: LintConfiguration
+    ) -> (disabled: Set<RuleIdentifier>, enabledOnly: Set<RuleIdentifier>?) {
+        if selectedRules == rulesAtLoad {
+            return (loaded.disabledRules, loaded.enabledOnlyRules)
+        }
+        let disabled = RuleIdentifier.selectableRules.subtracting(selectedRules)
+        guard loaded.enabledOnlyRules != nil, disabled.isEmpty == false else { return (disabled, nil) }
+        return ([], selectedRules)
+    }
+
+    /// `enabledRuleNames` without the two names that aren't rules, which some selections hold and others don't.
+    private var selectedRules: Set<RuleIdentifier> {
+        RuleIdentifier.selectableRules.intersection(enabledRuleNames)
     }
 
     /// Prepares a diff preview of the config changes and shows the preview sheet.
@@ -240,13 +285,12 @@ class ContentViewModel {
 
     /// Saves the current GUI state to `.swiftprojectlint.yml` in the project directory.
     ///
-    /// Preserves any comments from the existing file and uses `SafeFileWriter`
-    /// for atomic writes with timestamped backups.
+    /// Puts back the existing file's comments that stand above a key (`YAMLCommentPreserver` drops the others) and
+    /// uses `SafeFileWriter` for atomic writes with timestamped backups.
     func saveConfigToProject() {
         guard !selectedDirectory.isEmpty else { return }
         let config = buildConfiguration()
-        let fileURL = URL(fileURLWithPath: selectedDirectory)
-            .appendingPathComponent(configPersistence.defaultFileName)
+        let fileURL = configFileURL
 
         var content = LintConfigurationWriter.render(config)
 
@@ -269,6 +313,7 @@ class ContentViewModel {
             return
         }
         loadedConfig = config
+        rulesAtLoad = selectedRules
         configIsDirty = false
     }
 
@@ -277,10 +322,9 @@ class ContentViewModel {
         let current = buildConfiguration()
         if let loaded = loadedConfig {
             configIsDirty = current.disabledRules != loaded.disabledRules
-                || current.ruleOverrides.keys != loaded.ruleOverrides.keys
-                || current.ruleOverrides.contains { rule, override in
-                    loaded.ruleOverrides[rule]?.excludedPaths != override.excludedPaths
-                }
+                || current.enabledOnlyRules != loaded.enabledOnlyRules
+                || current.excludedPaths != loaded.excludedPaths
+                || current.ruleOverrides != Self.withoutEmpty(loaded.ruleOverrides)
         } else {
             // No YAML file exists — dirty if any exclusions are set
             configIsDirty = !ruleExclusions.isEmpty

@@ -58,7 +58,7 @@ public struct LintConfiguration: Sendable {
     public let includeNestedPackages: Bool
 
     /// Per-rule configuration override.
-    public struct RuleOverride: Sendable {
+    public struct RuleOverride: Equatable, Sendable {
         public let severity: IssueSeverity?
         public let excludedPaths: [String]
 
@@ -308,6 +308,21 @@ public struct LintConfiguration: Sendable {
         }
         // Simple substring match
         return relativePath.contains(pattern)
+    }
+
+    /// Whether `pattern` leaves out every file in `folder`, a path from the root ending in `/` (empty for the root).
+    ///
+    /// `Sources/*` does, as its `*` matches folders too. A `**/` pattern is asked of file names, so it says nothing
+    /// about a folder.
+    static func leavesOut(folder: String, pattern: String) -> Bool {
+        guard pattern.contains("*") else { return folder.contains(pattern) }
+        return pattern.hasSuffix("*") && pattern.hasPrefix("**/") == false && globMatches(folder, pattern: pattern)
+    }
+
+    /// `text` with what means something in a glob escaped, scalar by scalar as `fnmatch` reads it: a `*` with a
+    /// combining mark after it is another character to Swift.
+    static func globEscaped(_ text: String) -> String {
+        text.unicodeScalars.map { "*?[\\".unicodeScalars.contains($0) ? "\\\($0)" : String($0) }.joined()
     }
 
     /// `fnmatch` compares bytes, and a path read from disk may spell `é` as two characters where the pattern has one,

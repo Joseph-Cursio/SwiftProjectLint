@@ -158,7 +158,9 @@ struct RuleSelectionDialog: View {
         enabledRuleNames = []
     }
 
-    /// Return to the shipped configuration: every rule enabled, no per-rule exclusions.
+    /// Return to the shipped configuration: every rule enabled, no per-rule exclusion ticked. Paths the project's file
+    /// excludes for a rule without a checkbox for them stay, as this dialog doesn't show them, and so do the file's
+    /// rule lists when every rule was selected already.
     ///
     /// The exclusions half had no test until this method existed — the dialog's suite passed
     /// `.constant([:])` for that binding, so a Reset that forgot to clear them would have gone
