@@ -71,7 +71,7 @@ let package = Package(
         // where the two leaves meet only at SwiftEffectInference. Running the
         // laws is the value; feeding the verdicts back is a separate decision.
         .package(url: "https://github.com/Joseph-Cursio/SwiftPropertyLaws.git", from: "4.11.0"),
-        .package(url: "https://github.com/Joseph-Cursio/LintStudioUI.git", from: "1.3.0"),
+        .package(url: "https://github.com/Joseph-Cursio/LintStudioUI.git", from: "1.5.0"),
         // The leaf effect-lattice library — now the single source of truth for
         // the `Effect` type and its `lub`. SPL's `DeclaredEffect` is a typealias
         // onto `SwiftEffectInference.Effect`, consumed transitively through the
