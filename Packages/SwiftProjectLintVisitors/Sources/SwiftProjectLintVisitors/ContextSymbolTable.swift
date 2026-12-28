@@ -73,46 +73,6 @@ final class ContextUnannotatedFunctionCollector: SyntaxVisitor {
     }
 }
 
-/// Closure-escape policy used by once-reach inference. The same set as the idempotency rule
-/// visitors, so reach inference and direct-call detection agree on what counts as a retry
-/// boundary.
-enum OnceReachClosurePolicy {
-    static func isEscaping(_ closure: ClosureExprSyntax) -> Bool {
-        var node = Syntax(closure).parent
-        while let current = node {
-            if let call = current.as(FunctionCallExprSyntax.self) {
-                if let name = directCalleeName(of: call.calledExpression),
-                   escapingCalleeNames.contains(name) {
-                    return true
-                }
-                return false
-            }
-            node = current.parent
-        }
-        return false
-    }
-
-    private static func directCalleeName(of expr: ExprSyntax) -> String? {
-        if let ref = expr.as(DeclReferenceExprSyntax.self) {
-            return ref.baseName.text
-        }
-        if let member = expr.as(MemberAccessExprSyntax.self) {
-            return member.declName.baseName.text
-        }
-        return nil
-    }
-
-    private static let escapingCalleeNames: Set<String> = [
-        "Task",
-        "detached",
-        "withTaskGroup",
-        "withThrowingTaskGroup",
-        "withDiscardingTaskGroup",
-        "withThrowingDiscardingTaskGroup",
-        "task",
-    ]
-}
-
 /// Cross-file lookup for the **execution-context** axis: `@lint.context replayable`,
 /// `retry_safe`, `once`, `strict_replayable`.
 ///
@@ -298,7 +258,7 @@ public struct ContextSymbolTable: Sendable {
         // Nested functions are their own inference sites.
         if syntax.is(FunctionDeclSyntax.self) { return }
         if let closure = syntax.as(ClosureExprSyntax.self),
-           OnceReachClosurePolicy.isEscaping(closure) {
+           EscapingClosurePolicy.isEscaping(closure) {
             return
         }
 

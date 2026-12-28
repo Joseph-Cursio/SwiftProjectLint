@@ -35,6 +35,15 @@ struct EscapingClosurePolicyTests {
         return visitor
     }
 
+    private func runStrict(source: String) -> UnannotatedStrictReplayableVisitor {
+        let visitor = UnannotatedStrictReplayableVisitor(
+            pattern: UnannotatedInStrictReplayableContext().pattern
+        )
+        visitor.walk(Parser.parse(source: source))
+        visitor.analyze()
+        return visitor
+    }
+
     // MARK: - @effect idempotent caller + escape boundary
 
     @Test
@@ -204,6 +213,64 @@ struct EscapingClosurePolicyTests {
         }
         """
         #expect(runContext(source: source).detectedIssues.isEmpty)
+    }
+
+    // MARK: - The spellings of a task
+
+    @Test(arguments: [
+        "Task", "Task.init", "Task<Void, Never>", "Task<Void, Never>.init", "Task.detached",
+        "Task.immediate", "Task.immediateDetached",
+    ])
+    func aTaskIsEscapingHoweverItNamesTask(task: String) {
+        let callee = "/// @lint.effect non_idempotent\nfunc insert(_ id: Int) {}\n"
+        let caller = "\nfunc process(_ id: Int) { \(task) { insert(id) } }"
+        #expect(runEffect(source: callee + "/// @lint.effect idempotent" + caller).detectedIssues.isEmpty)
+        #expect(runContext(source: callee + "/// @lint.context replayable" + caller).detectedIssues.isEmpty)
+        #expect(runStrict(source: callee + "/// @lint.context strict_replayable" + caller).detectedIssues.isEmpty)
+    }
+
+    /// The two other rules that stop at a task, and once-reach inference.
+    @Test(arguments: ["Task", "Task.init", "Task<Void, Never>", "Task.immediate"])
+    func aTaskStopsTheOtherWalksHoweverItNamesTask(task: String) {
+        let key = MissingIdempotencyKeyVisitor(pattern: MissingIdempotencyKey().pattern)
+        key.walk(Parser.parse(source: """
+        /// @lint.effect externally_idempotent(by: key)
+        func charge(key: String) {}
+
+        /// @lint.context replayable
+        func handle() { \(task) { charge(key: UUID().uuidString) } }
+        """))
+        key.analyze()
+        #expect(key.detectedIssues.isEmpty)
+
+        // `direct` calls it in the task, and `helper` is what `viaHelper` calls.
+        let once = Parser.parse(source: """
+        /// @lint.context once
+        func bootstrap() {}
+
+        func direct(_ items: [Int]) { for _ in items { \(task) { bootstrap() } } }
+        func helper() { \(task) { bootstrap() } }
+        func viaHelper(_ items: [Int]) { for _ in items { helper() } }
+        """)
+        let visitor = OnceContractViolationVisitor(fileCache: ["Once.swift": once])
+        visitor.setFilePath("Once.swift")
+        visitor.setSourceLocationConverter(SourceLocationConverter(fileName: "Once.swift", tree: once))
+        visitor.walk(once)
+        visitor.finalizeAnalysis()
+        #expect(visitor.detectedIssues.isEmpty)
+    }
+
+    /// Any type can have members with the names of `Task`'s, so they mean nothing on another.
+    @Test
+    func theSameMemberOfAnotherTypeIsNotEscaping() {
+        let source = """
+        /// @lint.effect non_idempotent
+        func insert(_ id: Int) {}
+
+        /// @lint.effect idempotent
+        func process(_ id: Int) { Report.init { insert(id) } }
+        """
+        #expect(runEffect(source: source).detectedIssues.count == 1)
     }
 
     // MARK: - Negative regression: plain closures are NOT escaping
