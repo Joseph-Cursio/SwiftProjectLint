@@ -11,8 +11,10 @@ swift build
 # Run all tests
 swift test
 
-# Everything to pass before a push or a merge: build, tests, self-lint, doc drift.
+# Everything to pass before a push or a merge: SwiftLint, build, unit tests, specs,
+# unused imports, SwiftLint's other analyzer rules, self-lint, doc drift.
 # There is no GitHub workflow, so a pull request shows no checks: this is the only gate.
+# Needs SwiftLint, and SwiftLintConfig cloned beside this repo.
 # Add --clean after adding or removing a rule.
 Scripts/check.sh
 

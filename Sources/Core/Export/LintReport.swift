@@ -1,3 +1,11 @@
+/// The tool that wrote a report.
+public struct ToolInfo: Codable, Sendable {
+    /// The tool's name.
+    public let name: String
+    /// Its release, `SwiftProjectLintVersion.current`.
+    public let version: String
+}
+
 /// Top-level JSON report structure.
 public struct LintReport: Codable, Sendable {
     /// The version of this report's shape. It changes whenever a field is
@@ -17,12 +25,4 @@ public struct LintReport: Codable, Sendable {
         self.summary = summary
         self.issues = issues
     }
-}
-
-/// The tool that wrote a report.
-public struct ToolInfo: Codable, Sendable {
-    /// The tool's name.
-    public let name: String
-    /// Its release, `SwiftProjectLintVersion.current`.
-    public let version: String
 }

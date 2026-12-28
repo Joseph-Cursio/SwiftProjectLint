@@ -51,9 +51,9 @@ struct SequenceOperation {
     }
 
     private static func step(before expression: ExprSyntax) -> ExprSyntax? {
-        if let call = expression.as(FunctionCallExprSyntax.self) {
-            let isWrapper = CollectionEvidence.calledName(of: call).map(CollectionEvidence.wrappers.contains) == true
-            return isWrapper ? call.arguments.first?.expression : call.calledExpression
+        if let inner = expression.as(FunctionCallExprSyntax.self) {
+            let isWrapper = CollectionEvidence.calledName(of: inner).map(CollectionEvidence.wrappers.contains) == true
+            return isWrapper ? inner.arguments.first?.expression : inner.calledExpression
         }
         if let member = expression.as(MemberAccessExprSyntax.self) { return member.base }
         if let tuple = expression.as(TupleExprSyntax.self), tuple.elements.count == 1 {

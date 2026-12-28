@@ -17,8 +17,8 @@ struct MissingStateObjectVisitorTests {
         return visitor.detectedIssues.filter { $0.ruleName == .missingStateObject }
     }
 
-    /// A view whose `model` is declared by `declaration` and whose initializer runs `initBody`.
-    private func view(_ declaration: String = "@ObservedObject var model: Model", initBody: String) -> String {
+    /// A view whose initializer runs `initBody` and whose `model` is declared by `declaration`.
+    private func view(initBody: String, declaration: String = "@ObservedObject var model: Model") -> String {
         """
         import SwiftUI
         struct CounterView: View {
@@ -56,7 +56,8 @@ struct MissingStateObjectVisitorTests {
         for body in bodies {
             #expect(issues(view(initBody: body)).count == 1, "body: \(body)")
         }
-        #expect(issues(view("@SwiftUI.ObservedObject var model: Model", initBody: "self.model = Model()")).count == 1)
+        let qualified = view(initBody: "self.model = Model()", declaration: "@SwiftUI.ObservedObject var model: Model")
+        #expect(issues(qualified).count == 1)
     }
 
     @Test("it is enough that one of several initializers constructs the object")
@@ -91,7 +92,10 @@ struct MissingStateObjectVisitorTests {
 
     @Test("@StateObject built in the initializer is the fix, not a finding")
     func stateObjectIsClean() {
-        #expect(issues(view("@StateObject var model: Model", initBody: "_model = StateObject(wrappedValue: Model())")).isEmpty)
+        let fixed = view(
+            initBody: "_model = StateObject(wrappedValue: Model())", declaration: "@StateObject var model: Model"
+        )
+        #expect(issues(fixed).isEmpty)
     }
 
     @Test("@State holding an object, or an @StateObject named like a manager, is not this rule's")
@@ -108,7 +112,7 @@ struct MissingStateObjectVisitorTests {
 
     @Test("an inline value is ObservedObject Inline's, so it is not reported twice")
     func inlineValueIsLeftToObservedObjectInline() {
-        #expect(issues(view("@ObservedObject var model = Model()", initBody: "")).isEmpty)
+        #expect(issues(view(initBody: "", declaration: "@ObservedObject var model = Model()")).isEmpty)
     }
 
     @Test("a delegating initializer is not followed, and a non-view type is not checked")
