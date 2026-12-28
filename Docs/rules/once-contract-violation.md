@@ -92,7 +92,7 @@ func runUntilDone() {
 
 These shapes pass silently by design; deeper analysis to flag them lives in a future phase.
 
-- **Escaping closures.** `for x in xs { Task { onceCall() } }` does not fire — the closure-escape policy stops at `Task { }` / `withTaskGroup` / `Task.detached` / SwiftUI `.task { }`, mirroring the other idempotency visitors. The Task body still re-runs whenever the loop re-spawns it; detecting this cleanly requires cross-construct reasoning that the broader idempotency feature also defers.
+- **Escaping closures.** `for x in xs { Task { onceCall() } }` does not fire — the closure-escape policy stops at `Task { }` (or `Task.init { }`, `Task<Void, Never> { }`, `Task.immediate { }`) / `withTaskGroup` / `Task.detached` / SwiftUI `.task { }`, mirroring the other idempotency visitors. The Task body still re-runs whenever the loop re-spawns it; detecting this cleanly requires cross-construct reasoning that the broader idempotency feature also defers.
 - **Callback-style iteration.** `xs.forEach { onceCall() }` and `xs.map { onceCall() }` do not fire — the closure runs N times per call to `forEach` / `map`, but recognising those callees as iteration constructs requires a name list and risks false positives on user-defined methods that share those names. Use a `for-in` loop if you want the diagnostic to fire.
 - **Nested function declarations.** A `@context once` call inside a nested `func` declaration is checked relative to the nested function's own body, not the outer function's. If the nested function is invoked in a loop in the outer body, the call is invisible.
 

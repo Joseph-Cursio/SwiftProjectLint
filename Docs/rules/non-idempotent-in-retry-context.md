@@ -14,7 +14,7 @@ A function declared `/// @lint.context replayable` or `/// @lint.context retry_s
 
 **Note on `externally_idempotent` callees.** These are functions idempotent only when routed through a caller-supplied deduplication key (Stripe, SES, Mailgun, SNS). The rule trusts the caller to route the key and stays silent. Whether the key actually reaches the callee is a separate check that a future rule (`missingIdempotencyKey`) will verify. Until then, a keyed external operation inside a `replayable` body is not flagged — the happy path for webhook handlers using idempotency tokens.
 
-The visitor descends into non-escaping closure bodies but stops at escaping-closure boundaries (`Task { }`, `withTaskGroup`, `Task.detached`, SwiftUI's `.task { }` modifier). Those boundaries are retry contexts in their own right, and Phase 1 does not chain them.
+The visitor descends into non-escaping closure bodies but stops at escaping-closure boundaries (`Task { }`, also when written `Task.init { }`, `Task<Void, Never> { }` or `Task.immediate { }`; `withTaskGroup`, `Task.detached`, SwiftUI's `.task { }` modifier). Those boundaries are retry contexts in their own right, and Phase 1 does not chain them.
 
 Both `replayable` and `retry_safe` are semantically equivalent to this rule — both impose "callees must not be non-idempotent" on the body. Only the documentation intent differs: `replayable` emphasises upstream-retry semantics (webhooks, queues), `retry_safe` emphasises explicit in-code retry wrappers.
 

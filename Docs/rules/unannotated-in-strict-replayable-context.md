@@ -21,7 +21,7 @@ The default `/// @lint.context replayable` rule (`nonIdempotentInRetryContext`) 
 
 Only callees that reach the fall-through "no evidence" branch fire this rule. That's the exact gap strict mode closes.
 
-The visitor descends into non-escaping closure bodies but stops at escaping-closure boundaries (`Task { }`, `withTaskGroup`, `Task.detached`, SwiftUI's `.task { }` modifier). Those boundaries are retry contexts in their own right, and Phase 1 does not chain them.
+The visitor descends into non-escaping closure bodies but stops at escaping-closure boundaries (`Task { }`, also when written `Task.init { }`, `Task<Void, Never> { }` or `Task.immediate { }`; `withTaskGroup`, `Task.detached`, SwiftUI's `.task { }` modifier). Those boundaries are retry contexts in their own right, and Phase 1 does not chain them.
 
 ### Relationship to `nonIdempotentInRetryContext`
 This rule does **not** replicate the existing rule's diagnostic on `non_idempotent` callees in a `strict_replayable` body — that firing comes from `nonIdempotentInRetryContext`, which already treats `strict_replayable` as a retry-context caller (identical label plumbing). Strict mode only *adds* the unannotated-callee case. A `non_idempotent` callee in a `strict_replayable` body produces exactly one diagnostic, from the existing rule.

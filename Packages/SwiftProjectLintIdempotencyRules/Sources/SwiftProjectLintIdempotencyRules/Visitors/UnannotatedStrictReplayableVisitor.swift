@@ -145,10 +145,7 @@ final class UnannotatedStrictReplayableVisitor:
         // declared/inferred `non_idempotent`; strict mode needs an
         // explicit exclusion or it fires on every `Task { }` in a
         // strict-replayable body.
-        if let bareName = EscapingClosurePolicy.directCalleeName(from: call.calledExpression),
-           EscapingClosurePolicy.calleeNames.contains(bareName) {
-            return
-        }
+        if EscapingClosurePolicy.isBoundary(call) { return }
 
         // Any declared effect — even non_idempotent — means the callee is
         // classified. `nonIdempotentInRetryContext` handles the negative

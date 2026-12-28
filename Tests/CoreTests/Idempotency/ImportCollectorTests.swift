@@ -1,5 +1,5 @@
+import SwiftEffectInference
 import SwiftParser
-import SwiftProjectLintVisitors
 import SwiftSyntax
 import Testing
 

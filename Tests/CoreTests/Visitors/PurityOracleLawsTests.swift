@@ -1,12 +1,11 @@
 import PropertyBased
 import SwiftEffectInference
 import SwiftParser
-@testable import SwiftProjectLintIdempotencyRules
 @testable import SwiftProjectLintVisitors
 import SwiftSyntax
 import Testing
 
-/// Laws for the **purity oracle** and the two closure-escape policies — the predicates the whole
+/// Laws for the **purity oracle** and the closure-escape policy — the predicates the whole
 /// adoption loop rests on.
 ///
 /// `PurityInferrer` decides which functions become seeds, so a wrong answer here does not produce a
@@ -77,12 +76,11 @@ struct PurityOracleLawsTests {
     }
 
     @Test
-    func theEscapePoliciesAreTotalOverEveryParsedClosure() async {
+    func theEscapePolicyIsTotalOverEveryParsedClosure() async {
         await propertyCheck(input: Self.sourceGen) { source in
             for closure in Self.descendants(
                 of: ClosureExprSyntax.self, in: Parser.parse(source: source)
             ) {
-                _ = OnceReachClosurePolicy.isEscaping(closure)
                 _ = EscapingClosurePolicy.isEscaping(closure)
             }
         }
@@ -135,38 +133,6 @@ struct PurityOracleLawsTests {
             let firstParse = verdicts()
             let secondParse = verdicts()
             #expect(firstParse == secondParse)
-        }
-    }
-
-    // MARK: - The cross-module agreement
-
-    /// **The two escape policies must agree on every closure.**
-    ///
-    /// `OnceReachClosurePolicy` (reach inference, in Visitors) and `EscapingClosurePolicy`
-    /// (the idempotency rules) are separate implementations of the same question, and the first
-    /// one's doc comment states the contract outright: *"The same set as the idempotency rule
-    /// visitors, so reach inference and direct-call detection agree on what counts as a retry
-    /// boundary."*
-    ///
-    /// That is a claim no single-predicate law can see, and the kind that decays silently: the two
-    /// carry their own `calleeNames`, so adding a framework to one and not the other makes reach
-    /// inference and direct-call detection disagree about where a retry boundary is — with no test
-    /// failing and no diagnostic saying so.
-    @Test
-    func theTwoEscapePoliciesAgreeOnEveryClosure() async {
-        await propertyCheck(input: Self.sourceGen) { source in
-            for closure in Self.descendants(
-                of: ClosureExprSyntax.self, in: Parser.parse(source: source)
-            ) {
-                #expect(
-                    OnceReachClosurePolicy.isEscaping(closure)
-                        == EscapingClosurePolicy.isEscaping(closure),
-                    """
-                    the two escape policies disagree — reach inference and direct-call \
-                    detection would place a retry boundary differently
-                    """
-                )
-            }
         }
     }
 
@@ -271,23 +237,5 @@ struct PurityOracleLawsTests {
 
         #expect(SwiftProjectLintVisitors.PurityInferrer().verdict(for: function) == .pure)
         #expect(SwiftProjectLintVisitors.PurityInferrer(context: .unconfigured).verdict(for: function) == .pure)
-    }
-
-    /// A concrete anchor for the agreement, on the shape the contract is about: a closure passed to
-    /// an escaping-by-policy callee, and one that is an ordinary `map`.
-    @Test
-    func bothPoliciesRecogniseTheSameEscapingCall() {
-        let tree = Parser.parse(source: """
-        let deferred = DispatchQueue.main.async { work() }
-        let mapped = items.map { $0 * 2 }
-        """)
-        let closures = Self.descendants(of: ClosureExprSyntax.self, in: tree)
-        #expect(closures.count == 2)
-        for closure in closures {
-            #expect(
-                OnceReachClosurePolicy.isEscaping(closure)
-                    == EscapingClosurePolicy.isEscaping(closure)
-            )
-        }
     }
 }

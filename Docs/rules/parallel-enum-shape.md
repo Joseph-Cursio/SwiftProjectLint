@@ -174,7 +174,7 @@ genuine copy rather than a coincidence:
 |---|---|
 | `primitiveCarriers` | `PrimitiveBypassingDomainTypeVisitor`, `PrimitiveNamedForDomainTypeVisitor` |
 | `osLogMethods` / `loggerLevelMethods` | `LoggingSensitiveDataVisitor`, `HeuristicEffectInferrer` |
-| `calleeNames` / `escapingCalleeNames` | `EscapingClosurePolicy`, `ContextSymbolTable` |
+| `calleeNames` / `escapingCalleeNames` | `EscapingClosurePolicy`, `ContextSymbolTable` (since merged into one) |
 | `mockSuffixes` / `mockMarkers` | `ConcreteTypeUsageVisitor`, `ProtocolExemption` |
 | `expensiveOperations` | `CustomModifierPerformanceVisitor`, `PerformanceVisitor` |
 

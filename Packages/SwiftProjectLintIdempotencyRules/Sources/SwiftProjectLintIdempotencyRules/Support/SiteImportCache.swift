@@ -1,4 +1,4 @@
-import SwiftProjectLintVisitors
+import SwiftEffectInference
 import SwiftSyntax
 
 /// Memoised per-file import sets backed by the analysis file cache.

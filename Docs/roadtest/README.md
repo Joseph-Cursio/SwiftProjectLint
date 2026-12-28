@@ -905,6 +905,7 @@ And one from the syntax-predicate family, which is the law of the batch:
   agree on what counts as a retry boundary."* Nothing enforced it. Add a framework
   to one list and not the other and the two disagree about where a retry boundary
   is, with no test failing and no diagnostic saying so. They agree today.
+  *(Since merged into one `EscapingClosurePolicy`, in Visitors.)*
 
 That last one is what the whole exercise is for: stated in prose, refutable, and
 invisible to any single-predicate law.
