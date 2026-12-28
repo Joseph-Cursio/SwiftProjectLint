@@ -62,8 +62,8 @@ public struct Impurity: Sendable, Equatable {
 
         /// A refutation that names no construct — the oracle reporting what it could not see.
         ///
-        /// `.propagatedTry` and `.noBody`. A closure gets the first for a `try` whose error it doesn't
-        /// handle. The mapping is total for the function and accessor forms too, so that an inventory
+        /// `.propagatedTry` and `.noBody`. Unreachable for a closure asked through `init(ofClosure:)`,
+        /// kept so the mapping is total for the function and accessor forms, and so that an inventory
         /// built on those can tell *"I found an effect"* from *"I could not look"*.
         case opaque
     }
@@ -85,6 +85,18 @@ public struct Impurity: Sendable, Equatable {
         guard let refutation else { return nil }
         self.cause = Self.cause(of: refutation)
         self.witness = Self.witness(of: refutation)
+    }
+
+    /// The same for a refutation of a **closure**, where `.propagatedTry` does name an effect.
+    ///
+    /// For a function it says the oracle can't see past a callee. A closure gets it for a `try` whose
+    /// error it doesn't handle, and that is what makes Swift infer `throws` for the closure.
+    public init?(ofClosure refutation: PurityRefutation?) {
+        if case .propagatedTry = refutation {
+            self.init(.uncaughtThrow)
+        } else {
+            self.init(refutation)
+        }
     }
 
     /// **Cause and witness are asked separately, and not only to keep a switch short.**

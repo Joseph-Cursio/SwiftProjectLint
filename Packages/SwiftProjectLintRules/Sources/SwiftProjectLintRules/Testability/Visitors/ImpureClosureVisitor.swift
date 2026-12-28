@@ -81,7 +81,7 @@ final class ImpureClosureVisitor: BasePatternVisitor, PackagePurityConsumer {
               let closure = node.trailingClosure ?? firstClosureArgument(of: node),
               operation.hidesALawWorthStating(closure),
               !ForwardingCall.describes(closure, declaredInProject: knownProjectFunctions),
-              let impurity = Impurity(purityInferrer.refutation(for: closure)) else {
+              let impurity = Impurity(ofClosure: purityInferrer.refutation(for: closure)) else {
             return .visitChildren
         }
 
@@ -121,7 +121,7 @@ final class ImpureClosureVisitor: BasePatternVisitor, PackagePurityConsumer {
         case .nondeterminism: return "reads something the inputs do not determine: `\(impurity.witness)`"
         case .partiality: return "is partial — it can trap on \(impurity.witness)"
         case .capturedWrite: return "writes to the captured `\(impurity.witness)`"
-        case .declaredEffect: return "declares `\(impurity.witness)`"
+        case .declaredEffect: return "is `\(impurity.witness)`, declared or inferred"
         case .opaque: return "is refuted for a reason this analysis cannot name"
         }
     }

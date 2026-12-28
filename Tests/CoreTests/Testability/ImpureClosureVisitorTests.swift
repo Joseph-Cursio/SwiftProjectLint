@@ -127,6 +127,29 @@ struct ImpureClosureVisitorTests {
         #expect(issues.first?.message.contains("`throws`") == true, "\(issues.first?.message ?? "")")
     }
 
+    /// Swift infers the effect for a closure that doesn't write it, so "declares" would be untrue.
+    @Test("a closure that throws or suspends without saying so names the effect", arguments: [
+        ("return try parse(text)", "throws"),
+        ("guard text.count > 1 else { throw Failure.short }; return text", "throws"),
+        ("return await parse(text)", "async"),
+    ])
+    func inferredEffectIsReported(body: String, effect: String) {
+        let issues = analyze("""
+        func parsed() {
+            let values = rows.map { row in
+                let text = row.text.trimmingCharacters(in: .whitespaces)
+                \(body)
+            }
+        }
+        """)
+        #expect(issues.count == 1)
+        #expect(
+            issues.first?.message.contains("is `\(effect)`, declared or inferred") == true,
+            "\(issues.first?.message ?? "")"
+        )
+        #expect(issues.first?.suggestion?.contains("different kind of thing") == true)
+    }
+
     // MARK: - Controls
 
     /// Without this the suite passes just as well when the rule fires on everything.
