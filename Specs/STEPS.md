@@ -40,6 +40,8 @@ Rules go by their display names (`Force Try`), as in a report and a configuratio
 | `Then force tries are reported with these severities:` and a `file`, `severity` table | Every file with its `try!` reported, and how severe the report says it is. | The Force Try issues, in the order of the report. |
 | `Then these issues are reported:` and a `line`, `severity` table | Every issue the checked rule reports, by line. | The run's issues. |
 | `Then nothing is reported` | The rule finds nothing. | The same. |
+| `Then the layer rules report:` and a `file`, `line`, `problem` table | Everything Architectural Boundary and Layer Dependency report, by file and then by line, with the message as the report has it. | Those two rules' issues. |
+| `Then the layer rules report nothing` | Neither finds anything. Other rules may. | The same. |
 | `Then these rules run:` and a one-column table | These and no others, in any order. | The resolved rules. |
 | `Then these rules don't run:` and a one-column table | None of these, whatever else does. | The same. |
 | `Then the rules that run include:` and a one-column table | All of these, whatever else does. | The same. |

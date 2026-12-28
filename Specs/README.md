@@ -24,6 +24,7 @@ That runs the scenarios, and the tests of their steps. Each scenario's test case
 | [Features/configuration/skipped_files.feature](Features/configuration/skipped_files.feature) | Which files are never linted: build output, generated code and nested packages |
 | [Features/configuration/rule_selection.feature](Features/configuration/rule_selection.feature) | Which rules run for a given `disabled_rules`, `enabled_only` and `--categories` |
 | [Features/configuration/severity_overrides.feature](Features/configuration/severity_overrides.feature) | What a `severity` under `rules:` changes |
+| [Features/configuration/architectural_layers.feature](Features/configuration/architectural_layers.feature) | What the files of each layer in `architectural_layers` may use |
 | [Features/cli/exit_codes.feature](Features/cli/exit_codes.feature) | What the command line tool exits with |
 | [Features/cli/warnings.feature](Features/cli/warnings.feature) | What it warns about in a configuration file or a suppression comment |
 | [Features/rules/](Features/rules) | The examples on a rule's page in `Docs/rules/`, one feature per rule, by category |
