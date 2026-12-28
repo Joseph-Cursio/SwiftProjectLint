@@ -12,8 +12,8 @@ swift build
 swift test
 
 # Everything to pass before a push or a merge: build, tests, self-lint, doc drift.
-# GitHub runs only the doc-drift check by itself; its macOS job is started by hand
-# (gh workflow run ci.yml --ref <branch>). Add --clean after adding or removing a rule.
+# There is no GitHub workflow, so a pull request shows no checks: this is the only gate.
+# Add --clean after adding or removing a rule.
 Scripts/check.sh
 
 # The whole suite is ~3100 tests in ~6 seconds. Just run `swift test`.

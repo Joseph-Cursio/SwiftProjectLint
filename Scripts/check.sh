@@ -1,10 +1,10 @@
 #!/bin/bash
 #
 # The checks to pass before a push or a merge: build, tests, self-lint, doc drift.
-# GitHub's macOS job repeats them, but only when it is started by hand (.github/workflows/ci.yml).
+# No GitHub workflow repeats them, so run this before every merge.
 #
 # Usage: Scripts/check.sh [--clean]
-#   --clean   build from scratch, as GitHub's job does; needed after adding or removing a RuleIdentifier case
+#   --clean   build from scratch; needed after adding or removing a RuleIdentifier case
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
