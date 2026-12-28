@@ -112,8 +112,8 @@ what makes it so. `PurityRefutation` publishes the reason, and this rule is the 
 
 ### The five causes, and what each one is worth
 
-The oracle's `PurityRefutation` has thirteen cases at the SwiftEffectInference revision this package
-pins (`f34cee3`). They are grouped into five on one test: **does a reader do something different
+The oracle's `PurityRefutation` has fifteen cases at the SwiftEffectInference revision this package
+pins (`6062c13`). They are grouped into five on one test: **does a reader do something different
 about this than about the others?** Where the answer was no, the cases were merged — which is why the
 two nondeterminism refuters collapse to one row, and the two side-effect refuters to another. A
 default argument or a construction that refutes is filed under the cause of the effect it reaches.
@@ -124,7 +124,7 @@ default argument or a construction that refutes is filed under the cause of the 
 | Nondeterminism | `Date()`, `.shuffled()`, `Locale.current` | Inject the source. `Non-Injected Nondeterminism` reports the same line from the other direction. |
 | Partiality | `!`, `try!`, `as!`, `fatalError` | Make it total. **The cause most likely to be a latent bug** — a property test over generated inputs would crash rather than falsify. |
 | Captured write | `total`, `self` | **Nothing.** The write is what the closure is for, and no signature change rescues it. Listed as a boundary of the pure region. |
-| Declared effect | `async`, `throws` | A different kind of thing from a predicate. If the effect is incidental, the pure part usually splits out. |
+| Declared effect | `async`, `throws` | A different kind of thing from a predicate, whether the closure says so or Swift infers it. If the effect is incidental, the pure part usually splits out. |
 
 The captured-write row is the one worth reading twice. It is the only cause whose honest advice is
 *take no action*, and a census that could not say that would be pushing readers to "fix" closures

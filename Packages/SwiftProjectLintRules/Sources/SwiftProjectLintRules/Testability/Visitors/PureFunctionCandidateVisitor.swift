@@ -111,26 +111,19 @@ final class PureFunctionCandidateVisitor: BasePatternVisitor, PackagePurityConsu
     override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
         guard !fileIsTestOrFixture,
               let binding = PropertyTestCandidacy.soleBinding(of: node),
-              let candidate = PropertyTestCandidacy.candidate(
+              PropertyTestCandidacy.candidate(
                   of: node,
                   knownEquatableTypes: knownEquatableTypes,
                   knownValueTypes: knownValueTypes,
                   cleanInstanceMethods: knownCleanInstanceMethods
-              ) else {
+              ) != nil else {
             return .visitChildren
         }
 
         let name = binding.pattern.trimmedDescription
-        let claim = candidate.isPartial
-            ? "looks pure but partial — its getter `throws`, so it is a function of `self` "
-                + "wherever it returns"
-            : "looks pure and total"
         var advice = "Construct the enclosing value in the test and assert the law over it — for a "
             + "`CaseIterable` carrier that is `allCases.map(\\.\(name))`, which is exhaustive "
             + "rather than sampled."
-        if candidate.isPartial {
-            advice += " Narrow the law's domain to the values that do not throw."
-        }
         if let accessor = binding.accessorBlock,
            PackagePurityJoin.impureCallee(
                in: Syntax(accessor),
@@ -145,7 +138,7 @@ final class PureFunctionCandidateVisitor: BasePatternVisitor, PackagePurityConsu
 
         addIssue(
             severity: .info,
-            message: "`\(name)` \(claim) — a good property-based-test candidate "
+            message: "`\(name)` looks pure and total — a good property-based-test candidate "
                 + "(a function of `self` alone)\(reachable ? "" : Self.unreachableClause)",
             filePath: getFilePath(for: Syntax(node)),
             lineNumber: getLineNumber(for: Syntax(node)),

@@ -137,7 +137,7 @@ struct PureFunctionCandidateGateTests {
     /// Both lists now read `StdlibTypeNames`.
     @Test(arguments: ["Calendar", "Locale", "TimeZone", "IndexSet", "IndexPath"])
     func keepsFoundationEquatableReturns(typeName: String) {
-        #expect(analyze("func pick(_ x: Int) -> \(typeName) { .current }").count == 1)
+        #expect(analyze("func pick(_ x: Int, _ all: [\(typeName)]) -> \(typeName) { all[x] }").count == 1)
     }
 
     @Test func keepsOptionalAndArrayOfEquatable() {

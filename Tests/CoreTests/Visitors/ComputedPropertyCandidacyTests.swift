@@ -230,11 +230,11 @@ struct ComputedPropertyCandidacyTests {
         #expect(candidate(source, named: "normalized", equatable: [], valueTypes: ["Wrapper"]) == nil)
     }
 
-    /// A `get throws` accessor is transparent where it returns and undefined
-    /// elsewhere — reported as partial rather than refused, exactly as a throwing
-    /// function is.
+    /// The purity oracle refutes a getter that declares `throws`. For a function it tells throwing
+    /// its own errors from passing on a callee's, and the first is a partial candidate; for a getter
+    /// it doesn't, so neither is one.
     @Test
-    func aThrowingGetterIsAPartialCandidate() throws {
+    func aThrowingGetterIsNotACandidate() {
         let source = """
         struct Parser {
             let text: String
@@ -243,15 +243,9 @@ struct ComputedPropertyCandidacyTests {
             }
         }
         """
-        let result = try #require(
-            candidate(source, named: "parsed", equatable: [], valueTypes: ["Parser"])
-        )
-        #expect(result.isPartial)
+        #expect(candidate(source, named: "parsed", equatable: [], valueTypes: ["Parser"]) == nil)
     }
 
-    /// …but not when it returns a tuple. A partial subject is compared through `try?`, and an
-    /// Optional of a tuple has no `==` — the same refusal a throwing function returning a tuple
-    /// gets, because the two paths share one check.
     @Test
     func aThrowingTupleGetterIsNotACandidate() {
         let source = """

@@ -253,7 +253,7 @@ public struct PackagePurityJoin: Sendable {
         case .propagatedTry, .noBody:
             return false
 
-        case .declaredAsync, .declaredThrows,
+        case .declaredAsync, .declaredThrows, .inferredAsync, .uncaughtThrow,
              .sideEffectMarker, .nondeterministicMarker, .nondeterminismSource,
              .fileRead, .partiality, .refutingDefaultArgument, .refutingConstruction,
              .mutatesCapturedState, .notAGetter:
