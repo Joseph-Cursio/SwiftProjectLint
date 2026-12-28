@@ -141,7 +141,9 @@ swift build
 # Run all tests
 swift test
 
-# Everything to pass before a push: build, tests, self-lint, doc drift
+# Everything to pass before a push: SwiftLint, build, unit tests, specs, unused imports,
+# SwiftLint's other analyzer rules, self-lint, doc drift. Needs SwiftLint, and
+# https://github.com/Joseph-Cursio/SwiftLintConfig cloned beside this repo.
 Scripts/check.sh
 
 # Run a specific test suite

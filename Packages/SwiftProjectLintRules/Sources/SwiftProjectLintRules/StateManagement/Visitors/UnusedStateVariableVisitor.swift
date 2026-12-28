@@ -1,4 +1,3 @@
-import SwiftProjectLintModels
 import SwiftProjectLintVisitors
 import SwiftSyntax
 
@@ -37,6 +36,7 @@ final class UnusedStateVariableVisitor: BasePatternVisitor {
                 for name in Self.namesCounted(by: text) {
                     nameCounts[name, default: 0] += 1
                 }
+
             default:
                 continue
             }

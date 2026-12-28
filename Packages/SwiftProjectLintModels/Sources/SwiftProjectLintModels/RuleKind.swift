@@ -27,7 +27,7 @@ public extension RuleIdentifier {
         .pureFunctionCandidate,
         .pureClosureCandidate,
         .pureMutatorCandidate,
-        .impureClosureInventory
+        .impureClosureInventory,
     ]
 
     /// Whether this rule takes a census or reports a defect.
