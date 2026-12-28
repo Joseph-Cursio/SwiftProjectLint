@@ -54,7 +54,7 @@ A canvas view is the clearest case. `ImageRenderer` drives a real draw pass but 
 
 The allowlist is deliberate. Inferring "any trailing closure on a member access in a view body" would sweep in `Toggle`, `ForEach` and every custom view builder. **Prefer under-reporting**: an unlisted modifier is a missed finding, while a wrong inference is a finding the reader has to argue with. The cost is that the list drifts behind SwiftUI.
 
-**2. Effectful on captured state.** The body assigns to something rooted in a capture rather than a parameter or a local. This consumes `PurityInferrer.mutatesCapturedState(_:)` from SwiftEffectInference — the same verdict [Pure Closure Property-Test Candidate](pure-closure-candidate.md) uses to *refute*, asked for the opposite purpose, so the two rules cannot disagree about what a captured write is.
+**2. Effectful on captured state.** The body writes to something rooted in a capture rather than a parameter or a local: it assigns to it, passes it `inout`, or calls one of the standard library's mutating methods on it, such as `append` or `sort`. This consumes `PurityInferrer.mutatesCapturedState(_:)` from SwiftEffectInference — the same verdict [Pure Closure Property-Test Candidate](pure-closure-candidate.md) uses to *refute*, asked for the opposite purpose, so the two rules cannot disagree about what a captured write is.
 
 Note that inverting `isPure` would **not** work: it folds four refuters into one Bool, and three of them have nothing to do with captures. `{ print(x) }` is impure and mutates no capture.
 
@@ -120,7 +120,7 @@ A *bare* assignment is not a store through a setter and is unaffected — `serve
 
 The bound-name set backing condition 2 is **flat — scopes are not tracked**. A genuine captured write to `total` goes unrecorded if some unrelated nested closure also binds a `total`. That errs toward *not* reporting, which is the right direction for a rule making a positive claim, but it is a real hole.
 
-**Condition 2 detects assignments only, so a body of nothing but mutating calls is never reported.** `PurityInferrer.mutatesCapturedState(_:)` walks for an assignment operator, so `.onTapGesture { items.append(x); items.sort() }` mutates captured state, has no name, and is silent. Condition 4's own collector does recognise those calls, but only as a disqualifier — reachable when the body also contains an assignment, never on its own.
+**Condition 2 knows the standard library's mutating methods by name, and no others.** `.onTapGesture { items.append(x); items.sort() }` is reported. A package's own `mutating` method, as in `stack.push(x); stack.push(y)`, is not: only its declaration says that it mutates, and calls aren't followed.
 
 **Condition 4 cannot tell a value the view owns from an object it references.** `@State private var draft = Draft()` writing `draft.title = x` is a member write on an object that outlives the view, and `@State private var items: [Int]` writing `items.append(x)` is a mutation of view-local storage. Both are `name.member(…)` and neither is gated. Under-gating, which is the direction this rule chooses everywhere else.
 

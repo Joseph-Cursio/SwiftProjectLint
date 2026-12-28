@@ -113,7 +113,7 @@ computed property's annotation; both go through one check):
 | `(T)` | as `T` — parentheses are not a tuple |
 | `Void` / `()` | no — nothing to assert on |
 | an Optional or Array *of* a tuple — `(A, B)?`, `[(A, B)]` | no (but `Array<(A, B)>`, spelled generically, is admitted — see below) |
-| a tuple returned by a function that `throws`, or by a `get throws` property | no — its law compares `try? f(x)`, an Optional of the tuple |
+| a tuple returned by a function that `throws` | no — its law compares `try? f(x)`, an Optional of the tuple |
 | a tuple nested in a tuple, or with a `Void` or variadic element | no |
 | a tuple element whose generic argument has no `==` — `(Array<Widget>, Int)`, `([String: Widget], Int)` | no, as `([Widget], Int)` is not |
 | a tuple of seven or more | no — Swift's tuple `==` stops at six |
@@ -416,6 +416,9 @@ never is. So a throwing function that returns a tuple is **not a candidate**. `s
 both results with `if let` would compile, but it is a weaker law: it makes "one call throws and the
 other returns" a no-op, which is exactly the nondeterminism the comparison exists to catch. A tuple
 waits for a law that compares the two outcomes — both throw, or both return equal tuples.
+
+**This is about functions.** A computed property whose getter `throws` is not a candidate: the oracle
+refutes one whichever errors it throws.
 
 **But only when the function throws its own errors.** A `try` into a callee refutes:
 

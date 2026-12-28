@@ -219,6 +219,9 @@ public enum PropertyTestCandidacy {
     ///
     /// **Get-only is required.** A property with a setter is mutable state wearing a getter, and a
     /// law over it would be quantifying over something a test can change underneath it.
+    ///
+    /// **Never partial.** The oracle refutes a `get throws` accessor, whether it throws its own errors
+    /// or a callee's. It has no verdict between the two for a getter, as it does for a function.
     public static func candidate(
         of property: VariableDeclSyntax,
         knownEquatableTypes: Set<String>,
@@ -235,12 +238,11 @@ public enum PropertyTestCandidacy {
             return nil
         }
         guard PurityInferrer().isPure(accessor) else { return nil }
-        let isPartial = accessorThrows(accessor)
         guard typeIsAssertable(
             annotation,
             enclosingTypeName: enclosingTypeName(of: property),
             knownEquatableTypes: knownEquatableTypes,
-            isPartial: isPartial
+            isPartial: false
         ) else {
             return nil
         }
@@ -254,7 +256,7 @@ public enum PropertyTestCandidacy {
               ) else {
             return nil
         }
-        return PropertyTestCandidate(shape: .ofSelfAndInputs, isPartial: isPartial)
+        return PropertyTestCandidate(shape: .ofSelfAndInputs, isPartial: false)
     }
 
     /// The single binding of `var x: T { … }`. A multi-binding line cannot carry an accessor, so
@@ -288,13 +290,6 @@ public enum PropertyTestCandidacy {
             }
             return sawGetter
         }
-    }
-
-    /// A `get throws` accessor is transparent where it returns and undefined elsewhere — partial,
-    /// exactly as a throwing function is.
-    static func accessorThrows(_ accessor: AccessorBlockSyntax) -> Bool {
-        guard case .accessors(let list) = accessor.accessors else { return false }
-        return list.contains { $0.effectSpecifiers?.throwsClause != nil }
     }
 
     static func isStatic(_ property: VariableDeclSyntax) -> Bool {

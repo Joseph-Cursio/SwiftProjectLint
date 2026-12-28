@@ -54,17 +54,17 @@ public struct Impurity: Sendable, Equatable {
         /// correct Swift and belongs in the inventory as a boundary, not as a defect.
         case capturedWrite
 
-        /// The signature declares `async` or `throws`.
+        /// The signature declares `async` or `throws`, or Swift infers one of them for a closure
+        /// that doesn't write it.
         ///
-        /// A fact about the shape rather than about the body, and the only cause visible without
-        /// reading a line of the closure.
+        /// A fact about the shape rather than about what the code does.
         case declaredEffect
 
         /// A refutation that names no construct — the oracle reporting what it could not see.
         ///
-        /// `.propagatedTry` and `.noBody`. Unreachable for a closure literal, kept so the mapping is
-        /// total for the function and accessor forms, and so that an inventory built on those can
-        /// tell *"I found an effect"* from *"I could not look"*.
+        /// `.propagatedTry` and `.noBody`. A closure gets the first for a `try` whose error it doesn't
+        /// handle. The mapping is total for the function and accessor forms too, so that an inventory
+        /// built on those can tell *"I found an effect"* from *"I could not look"*.
         case opaque
     }
 
@@ -112,7 +112,7 @@ public struct Impurity: Sendable, Equatable {
         case .mutatesCapturedState:
             return .capturedWrite
 
-        case .declaredAsync, .declaredThrows:
+        case .declaredAsync, .declaredThrows, .inferredAsync, .uncaughtThrow:
             return .declaredEffect
 
         case .refutingDefaultArgument(_, let underlying):
@@ -144,10 +144,10 @@ public struct Impurity: Sendable, Equatable {
         case .partiality(let partiality):
             return "\(partiality)"
 
-        case .declaredAsync:
+        case .declaredAsync, .inferredAsync:
             return "async"
 
-        case .declaredThrows:
+        case .declaredThrows, .uncaughtThrow:
             return "throws"
 
         case let .refutingDefaultArgument(parameter, underlying):

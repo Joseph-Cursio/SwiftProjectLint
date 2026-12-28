@@ -178,12 +178,11 @@ struct UnreachableEffectClosureViewStateTests {
         #expect(issues.count == 1)
     }
 
-    @Test("a body of nothing but mutating calls is not reported, and never was")
-    func mutatingCallsAloneAreNotReported() {
-        // Not this gate. `PurityInferrer.mutatesCapturedState` detects *assignments* only, so a
-        // closure whose whole body is `items.append(x)` never satisfied condition 2 and has never
-        // been reported by this rule. Recorded here rather than left as a surprise: closing it
-        // would raise the count, and it is filed rather than done quietly.
+    @Test("a body of nothing but mutating calls is reported")
+    func mutatingCallsAloneAreReported() {
+        // A call to one of the standard library's mutating methods is a write, as an assignment is.
+        // As in the next test, syntax can't tell whether `items` is a value the view owns or an
+        // object it references, so the finding is kept.
         let issues = analyze("""
         struct ContentView: View {
             @State private var items: [Int] = []
@@ -192,6 +191,23 @@ struct UnreachableEffectClosureViewStateTests {
                 Button("Add") {
                     items.append(1)
                     items.append(2)
+                }
+            }
+        }
+        """)
+        #expect(issues.count == 1)
+    }
+
+    @Test("comparing a captured object is not a write", arguments: ["===", "!=="])
+    func identityComparisonIsNotAWrite(oper: String) {
+        let issues = analyze("""
+        struct ContentView: View {
+            let viewModel: ViewModel
+
+            var body: some View {
+                Button("Open") {
+                    let isSame = viewModel.selected \(oper) viewModel.current
+                    open(isSame)
                 }
             }
         }
