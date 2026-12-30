@@ -6,10 +6,12 @@ enum LintSteps {
     static func registry() throws -> StepRegistry<LintWorld> {
         var registry = StepRegistry<LintWorld>()
         try defineProjectSteps(in: &registry)
+        try defineOneRuleSteps(in: &registry)
         try defineLayerSteps(in: &registry)
         try defineSuppressionSteps(in: &registry)
         try defineRuleSelectionSteps(in: &registry)
         try defineToolSteps(in: &registry)
+        try defineReportSteps(in: &registry)
         return registry
     }
 

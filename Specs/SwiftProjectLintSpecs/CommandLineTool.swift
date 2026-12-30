@@ -10,25 +10,31 @@ enum CommandLineTool {
         // Only its bundle is used, to find the folder the tests were built in.
     }
 
-    /// What one run gave back. What it printed on standard output isn't kept.
+    /// What one run gave back.
     struct Run {
         let exitCode: Int32
+        /// The report.
+        let standardOutput: String
         /// What it wrote to standard error, where its warnings go.
         let standardError: String
     }
 
     /// Runs the tool in `folder`.
     static func run(arguments: [String], in folder: URL) async throws -> Run {
-        // A file rather than a pipe, which would stall a tool that wrote more than the pipe holds.
+        // Files rather than pipes, which would stall a tool that wrote more than a pipe holds.
+        let outputFile = folder.appendingPathComponent("standard-output.txt")
         let errorFile = folder.appendingPathComponent("standard-error.txt")
+        try Data().write(to: outputFile)
         try Data().write(to: errorFile)
+        let outputHandle = try FileHandle(forWritingTo: outputFile)
+        defer { outputHandle.closeFile() }
         let errorHandle = try FileHandle(forWritingTo: errorFile)
         defer { errorHandle.closeFile() }
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments
         process.currentDirectoryURL = folder
-        process.standardOutput = FileHandle.nullDevice
+        process.standardOutput = outputHandle
         process.standardError = errorHandle
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             process.terminationHandler = { _ in continuation.resume() }
@@ -43,6 +49,7 @@ enum CommandLineTool {
         try expect(process.terminationReason == .exit, "The tool crashed, with signal \(process.terminationStatus).")
         return Run(
             exitCode: process.terminationStatus,
+            standardOutput: try String(contentsOf: outputFile, encoding: .utf8),
             standardError: try String(contentsOf: errorFile, encoding: .utf8)
         )
     }
