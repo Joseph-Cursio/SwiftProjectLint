@@ -100,6 +100,24 @@ Feature: Warnings about the setup
         | # Nothing yet. |
         | ---            |
 
+    # The reference promises a warning for each mistake that changes which rules run, and the first of these does. The
+    # second changes which files are checked, which the reference doesn't mention. Both are silent.
+    @wip @issue:412
+    Scenario Outline: A setting there isn't: <setting>
+      Given the configuration file:
+        """yaml
+        <setting>:
+          - "<value>"
+        """
+      When "swiftprojectlint MyApp" is run
+      Then the tool warns:
+        | <setting>: is not a setting, so it is ignored. Did you mean '<meant>'? |
+
+      Examples:
+        | setting       | value     | meant          |
+        | disable_rules | Force Try | disabled_rules |
+        | exclude_paths | Tests/    | excluded_paths |
+
   Rule: Suppression comments that name no rule
 
     Scenario: The file, the line and the rule it probably meant

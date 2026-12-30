@@ -403,3 +403,22 @@ Feature: Inline suppression comments
       Then the issues left are:
         | line | rule      |
         | 4    | Force Try |
+
+  # An issue about a modifier is given the line its view starts on, so the comment has to go there. Nothing says that this
+  # one had no effect.
+  Rule: A comment on a modifier covers the issue about that modifier
+
+    @wip @issue:418
+    Scenario: A deprecated modifier, some lines below the view it is for
+      Given the file Panel.swift in MyApp:
+        """swift
+        struct Panel: View {
+            var body: some View {
+                Text("Panel")
+                    .padding()
+                    .foregroundColor(.red) // swiftprojectlint:disable:this foreground-color-deprecated
+            }
+        }
+        """
+      When the project is checked for "Foreground Color Deprecated"
+      Then nothing is reported

@@ -25,7 +25,12 @@ extension LintSteps {
             try expectSame(reported, as: severities.map(\.rawValue), what: "The issues in the project")
         }
         try registry.define("the file {word} in \(LintedProject.name):") { world, context in
-            world.project.files[context.arguments[0].text] = try context.docString().content + "\n"
+            let path = context.arguments[0].text
+            let text = try context.docString().content
+            if path.hasSuffix(".swift") {
+                try LintWorld.expectParses(text)
+            }
+            world.project.files[path] = text + "\n"
         }
         try registry.define("{string} is run") { world, context in
             let words = context.arguments[0].text.split(separator: " ").map(String.init)

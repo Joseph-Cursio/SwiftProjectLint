@@ -36,3 +36,26 @@ Feature: Leaving files out with excluded_filenames
       | constants.swift              |
       | *.swift                      |
       | Sources/Home/Constants.swift |
+
+  Rule: A file that is left out still counts as a use of what it names
+
+    Scenario: A type that only an excluded file uses is not reported as unused outside its own
+      Given the file Sources/Theme.swift in MyApp:
+        """swift
+        enum Spacing {
+            static let small = 4
+        }
+        """
+      And the file Sources/Home/Constants.swift in MyApp:
+        """swift
+        let rowGap = Spacing.small
+        """
+      And the configuration file:
+        """yaml
+        enabled_only:
+          - "Could Be Private"
+        excluded_filenames:
+          - "Constants.swift"
+        """
+      When the project is linted
+      Then nothing is reported

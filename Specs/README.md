@@ -4,7 +4,9 @@ What SwiftProjectLint does, written as Gherkin scenarios that run as tests, so t
 
 **Status: executed by `swift test`.** Every scenario is a test case of the `SwiftProjectLintSpecs` target, and `Scripts/check.sh` runs them in a step of their own. A file that doesn't parse fails the run, naming its file and line, rather than being left out.
 
-**When you change a behaviour a feature describes,** change its scenario in the same commit. A scenario for a known bug or an open question is tagged `@wip` or `@undecided` and names its GitHub issue.
+**To see what the linter is meant to do for people, and what is missing,** read [OUTCOMES.md](OUTCOMES.md). It lists every feature by the outcome it serves, and says what to work on next.
+
+**When you change a behaviour a feature describes,** change its scenario in the same commit. A scenario for a known bug or an open question is tagged `@wip` or `@undecided` and names its GitHub issue. A new feature goes on the outcomes page too, and a test fails until it does.
 
 ## Running them
 
@@ -25,10 +27,14 @@ That runs the scenarios, and the tests of their steps. Each scenario's test case
 | [Features/configuration/rule_selection.feature](Features/configuration/rule_selection.feature) | Which rules run for a given `disabled_rules`, `enabled_only` and `--categories` |
 | [Features/configuration/severity_overrides.feature](Features/configuration/severity_overrides.feature) | What a `severity` under `rules:` changes |
 | [Features/configuration/architectural_layers.feature](Features/configuration/architectural_layers.feature) | What the files of each layer in `architectural_layers` may use |
+| [Features/configuration/target_type.feature](Features/configuration/target_type.feature) | What changes between an app and a library |
 | [Features/cli/exit_codes.feature](Features/cli/exit_codes.feature) | What the command line tool exits with |
 | [Features/cli/warnings.feature](Features/cli/warnings.feature) | What it warns about in a configuration file or a suppression comment |
+| [Features/cli/reports.feature](Features/cli/reports.feature) | What the text and JSON reports say, and in what order |
+| [Features/cli/nothing_to_check.feature](Features/cli/nothing_to_check.feature) | What it says when it had no Swift file to check |
 | [Features/rules/](Features/rules) | The examples on a rule's page in `Docs/rules/`, one feature per rule, by category |
 | [Features/rules/debug_only_code.feature](Features/rules/debug_only_code.feature) | Which code the five rules that leave out debug-only code leave out |
+| [OUTCOMES.md](OUTCOMES.md) | What people should be able to do with the linter, the features that serve each outcome, and what is missing |
 | [STEPS.md](STEPS.md) | The step vocabulary: every phrase a feature may use, and what it does |
 | [SwiftProjectLintSpecs/](SwiftProjectLintSpecs) | The test target: the step definitions, their own tests, and the tests that run every feature |
 

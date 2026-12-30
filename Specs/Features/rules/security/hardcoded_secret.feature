@@ -49,6 +49,24 @@ Feature: Hardcoded Secret
         | line | severity |
         | 4    | error    |
 
+    # The page looks for these values and doesn't say where. Only a variable's own value is looked at today.
+    @wip @issue:404
+    Scenario Outline: Wherever the value is written: <place>
+      Given the Swift file:
+        """swift
+        <code>
+        """
+      When the file is checked for "Hardcoded Secret"
+      Then these issues are reported:
+        | line | severity |
+        | 1    | error    |
+
+      Examples:
+        | place                         | code                                                      |
+        | Passed to a call              | connect(key: "sk_live_abcdef1234567890ABCDEF")            |
+        | Assigned to a property        | client.apiKey = "sk_live_abcdef1234567890ABCDEF"          |
+        | In a dictionary               | let headers = ["X-Key": "sk_live_abcdef1234567890ABCDEF"] |
+
   Rule: A value that gives nothing away is not
 
     Scenario: The non-violating examples

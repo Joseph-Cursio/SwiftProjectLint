@@ -1,5 +1,4 @@
 import Gherkin
-import SwiftProjectLintConfig
 import SwiftProjectLintModels
 
 /// Steps that lint a project, or a file as the only one of a project.

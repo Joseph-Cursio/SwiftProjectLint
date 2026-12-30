@@ -20,14 +20,19 @@ final class LintWorld {
     /// What running the command line tool gave back.
     private(set) var toolRun: CommandLineTool.Run?
 
-    /// `Given the Swift file:`. Code that doesn't parse fails the step: the parser would repair it, and the rules would
-    /// judge the repaired code, not the code the scenario shows.
+    /// `Given the Swift file:`.
     func write(swiftFile text: String) throws {
+        try Self.expectParses(text)
+        swiftFile = text
+    }
+
+    /// Code that doesn't parse fails the step that gives it: the parser would repair it, and the rules would judge the
+    /// repaired code, not the code the scenario shows.
+    static func expectParses(_ text: String) throws {
         try expect(
             Parser.parse(source: text).hasError == false,
             "The Swift file doesn't parse, so the rules would read a repaired version of it."
         )
-        swiftFile = text
     }
 
     func find(_ found: [LintIssue]) {
