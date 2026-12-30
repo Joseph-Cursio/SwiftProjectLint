@@ -130,10 +130,13 @@ struct StateSeamHarnessTests {
     }
 
     private struct StorageSubject: View {
-        /// Not `.standard`, which other test processes share (`IsolatedDefaults`).
-        static let store = IsolatedDefaults()
-        @AppStorage("uec.harness.flag", store: Self.store.defaults) private var flag = false
+        @AppStorage private var flag: Bool
         var isOn: Bool { flag }
+
+        /// Not `.standard`, which other test processes share (`IsolatedDefaults`).
+        init(store: UserDefaults) {
+            _flag = AppStorage(wrappedValue: false, "uec.harness.flag", store: store)
+        }
 
         func present() { flag = true }
 
@@ -144,16 +147,13 @@ struct StateSeamHarnessTests {
     func appStorageWriteIsObservable() {
         // Four of the corpus write targets are `@AppStorage`. Unlike `@State`, its setter writes
         // straight through to the defaults store, which a test reads without any view at all.
-        let defaults = StorageSubject.store.defaults
-        defaults.removeObject(forKey: "uec.harness.flag")
-        defer { defaults.removePersistentDomain(forName: StorageSubject.store.suiteName) }
-
-        let view = StorageSubject()
+        let store = IsolatedDefaults()
+        let view = StorageSubject(store: store.defaults)
         #expect(view.isOn == false)
 
         view.present()
 
-        #expect(defaults.bool(forKey: "uec.harness.flag") == true)
+        #expect(store.defaults.bool(forKey: "uec.harness.flag") == true)
         #expect(view.isOn == true)
     }
 
