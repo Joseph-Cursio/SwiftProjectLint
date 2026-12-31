@@ -286,7 +286,8 @@ class ContentViewModel {
     /// Saves the current GUI state to `.swiftprojectlint.yml` in the project directory.
     ///
     /// Puts back the existing file's comments that stand above a key or a list item (`YAMLCommentPreserver` drops the
-    /// others) and uses `SafeFileWriter` for atomic writes with timestamped backups.
+    /// others) and uses `SafeFileWriter` for atomic writes with timestamped backups. When the file is a symbolic link,
+    /// the file it leads to is written and the link stays; the backup goes beside the link.
     func saveConfigToProject() {
         guard !selectedDirectory.isEmpty else { return }
         let config = buildConfiguration()
