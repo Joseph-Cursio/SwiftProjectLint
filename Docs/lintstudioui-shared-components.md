@@ -11,7 +11,7 @@ LintStudioUI (`~/xcode_projects/LintStudioUI`) is a shared Swift package with tw
 | `Protocols/` | LintSeverity, LintCategory, LintViolation, LintRule | Generic interfaces for lint data types |
 | `DiffEngine/` | UnifiedDiffEngine, DiffLine, DiffSpan | LCS-based unified diff with character-level highlighting |
 | `Export/` | HTMLEscaping, CSVEscaping, HTMLReportTemplate | Shared export utilities for HTML/CSV reports |
-| `FileIO/` | SafeFileWriter, YAMLCommentPreserver | Atomic writes with backups, YAML comment round-tripping |
+| `FileIO/` | SafeFileWriter, YAMLCommentPreserver | Atomic writes with backups, through symbolic links; YAML comment round-tripping |
 
 ### LintStudioUI (SwiftUI components)
 
